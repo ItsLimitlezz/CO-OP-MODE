@@ -274,7 +274,8 @@ final class Lobby {
         // Interrupt Claude Code first, since bash waits for it before it can clean up.
         let children = Process()
         children.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
-        children.arguments = ["-INT", "-P", String(process.processIdentifier)]
+        // macOS pkill needs a pattern; "." matches every child of the script.
+        children.arguments = ["-INT", "-P", String(process.processIdentifier), "."]
         try? children.run()
         children.waitUntilExit()
         process.interrupt()

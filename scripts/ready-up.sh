@@ -186,25 +186,28 @@ if [[ "$DRY_RUN" == "1" ]]; then
 fi
 
 # ---------- claim it ----------
-gh label create "$CLAIM_LABEL" --repo "$REPO" --color FBCA04 \
-  --description "A squad member's Claude is on this" >/dev/null 2>&1 || true
-gh issue edit "$ISSUE" --repo "$REPO" --add-assignee "@me" --add-label "$CLAIM_LABEL" >/dev/null
-CLAIMED=1
-log "Claimed #$ISSUE. Readying up..."
-
 RUN_DIR="${HOME}/.co-op/runs"
 mkdir -p "$RUN_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_LOG="$RUN_DIR/${REPO//\//_}-${ISSUE}-${STAMP}.json"
+CLAIM_MARKER="<!-- co-op-claim -->"
+CLAIM_COMMENT_ID=""
+LOST_RACE=0
+PUSHED=0
 
 # done=1: the PR is open, so the task stays assigned to you. Otherwise hand it back.
+# If you lost the race for the task, the winner keeps the claim label.
 release_claim() {
   local done="${1:-0}"
   [[ "${CLAIMED:-0}" == "1" ]] || return 0
-  if [[ "$done" == "1" || "$WAS_MINE" == "true" ]]; then
-    gh issue edit "$ISSUE" --repo "$REPO" --remove-label "$CLAIM_LABEL" >/dev/null 2>&1 || true
-  else
-    gh issue edit "$ISSUE" --repo "$REPO" --remove-label "$CLAIM_LABEL" --remove-assignee "@me" >/dev/null 2>&1 || true
+  if [[ -n "$CLAIM_COMMENT_ID" ]]; then
+    gh api -X DELETE "repos/$REPO/issues/comments/$CLAIM_COMMENT_ID" >/dev/null 2>&1 || true
+  fi
+  local args=()
+  [[ "$LOST_RACE" == "1" ]] || args+=(--remove-label "$CLAIM_LABEL")
+  [[ "$done" == "1" || "$WAS_MINE" == "true" ]] || args+=(--remove-assignee "@me")
+  if [[ ${#args[@]} -gt 0 ]]; then
+    gh issue edit "$ISSUE" --repo "$REPO" "${args[@]}" >/dev/null 2>&1 || true
   fi
   CLAIMED=0
 }
@@ -212,21 +215,57 @@ release_claim() {
 cleanup_on_fail() {
   local code=$?
   [[ $code -ne 0 ]] || return 0
-  warn "Run failed (exit $code). Handing #$ISSUE back to the squad."
+  if [[ "$LOST_RACE" == "1" ]]; then
+    warn "A squadmate claimed #$ISSUE a moment before you. Backing off, run again for another task."
+  else
+    warn "Run failed (exit $code). Handing #$ISSUE back to the squad."
+  fi
   release_claim
-  if [[ "$KEEP_BRANCH_ON_FAIL" == "1" ]]; then
+  if [[ "$PUSHED" == "1" ]]; then
+    # The branch reached GitHub but no PR was opened. Remove it so the task can be retried.
+    git push -q origin --delete "$BRANCH" >/dev/null 2>&1 || warn "Couldn't delete the pushed branch $BRANCH on GitHub. Delete it there before retrying."
+  fi
+  if [[ "$KEEP_BRANCH_ON_FAIL" == "1" && "${CREATED_BRANCH:-0}" == "1" ]]; then
     warn "Left you on $BRANCH with Claude's changes so you can look. Run log: ${RUN_LOG:-none}"
     return 0
   fi
-  # The tree was clean before the run, so anything changed or new is Claude's.
-  git reset --hard -q >/dev/null 2>&1 || true
-  git clean -fdq >/dev/null 2>&1 || true
-  git checkout -q "$START_REF" >/dev/null 2>&1 || true
   if [[ "${CREATED_BRANCH:-0}" == "1" ]]; then
+    # The tree was clean before the run, so anything changed or new is Claude's.
+    git reset --hard -q >/dev/null 2>&1 || true
+    git clean -fdq >/dev/null 2>&1 || true
+    git checkout -q "$START_REF" >/dev/null 2>&1 || true
     git branch -D "$BRANCH" >/dev/null 2>&1 || true
   fi
 }
 trap cleanup_on_fail EXIT
+
+gh label create "$CLAIM_LABEL" --repo "$REPO" --color FBCA04 \
+  --description "A squad member's Claude is on this" >/dev/null 2>&1 || true
+
+# GitHub has no "claim if free", so claims are settled by comment order: everyone who
+# readies up on this issue posts a claim comment, and the oldest one wins.
+CLAIMED=1
+CLAIM_URL="$(gh issue comment "$ISSUE" --repo "$REPO" --body "$CLAIM_MARKER
+@$ME readied up on this with Co-op Mode.")"
+CLAIM_COMMENT_ID="${CLAIM_URL##*issuecomment-}"
+[[ "$CLAIM_COMMENT_ID" =~ ^[0-9]+$ ]] || die "Couldn't post the claim comment on #$ISSUE."
+gh issue edit "$ISSUE" --repo "$REPO" --add-assignee "@me" --add-label "$CLAIM_LABEL" >/dev/null
+
+sleep "${COOP_CLAIM_WAIT:-3}"   # give a squadmate's claim that is in flight time to land
+claims=""
+for page in 1 2 3 4 5 6 7 8 9 10; do
+  chunk="$(gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100&page=$page" \
+    --jq '"COUNT \(length)", (.[] | select(.body | startswith("'"$CLAIM_MARKER"'")) | "\(.id) \(.user.login)")')"
+  count="$(printf '%s\n' "$chunk" | sed -n 's/^COUNT //p')"
+  claims+="$(printf '%s\n' "$chunk" | grep -v '^COUNT ' || true)"$'\n'
+  [[ "${count:-0}" -lt 100 ]] && break
+done
+WINNER="$(printf '%s' "$claims" | sed '/^$/d' | sort -n | head -1 | cut -d' ' -f2)"
+if [[ -n "$WINNER" && "$WINNER" != "$ME" ]]; then
+  LOST_RACE=1
+  exit 6
+fi
+log "Claimed #$ISSUE. Readying up..."
 
 # ---------- branch ----------
 git fetch -q origin "$BASE"
@@ -281,7 +320,7 @@ if [[ "$HAVE_JQ" == "1" ]] && jq -e . "$RUN_LOG" >/dev/null 2>&1; then
   TURNS="$(jq -r '.num_turns // empty' "$RUN_LOG")"
   IS_ERROR="$(jq -r '.is_error // false' "$RUN_LOG")"
 else
-  SUMMARY="$(cat "$RUN_LOG")"
+  SUMMARY="(Install jq to put Claude's summary here. The full run log is on the squad member's machine.)"
 fi
 
 if [[ $CLAUDE_EXIT -ne 0 || "$IS_ERROR" == "true" ]]; then
@@ -304,6 +343,7 @@ fi
 git add -A
 git commit -q -m "co-op: #$ISSUE $TITLE" -m "Done by $ME's Claude Code via Co-op Mode ready-up." -m "Refs #$ISSUE"
 git push -q -u origin "$BRANCH"
+PUSHED=1
 
 PR_BODY_FILE="$(mktemp)"
 {

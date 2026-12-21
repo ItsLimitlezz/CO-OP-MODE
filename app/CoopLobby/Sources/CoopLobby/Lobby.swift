@@ -19,10 +19,16 @@ enum RunState: Equatable {
 final class Lobby {
     nonisolated static let taskLabel = "co-op"
     nonisolated static let claimLabel = "co-op:in-progress"
-    private nonisolated static let repoKey = "repoPath"
+    private nonisolated static let repoKey = "selectedRepo"
+    private nonisolated static let clonesKey = "localClones"
     private nonisolated static let scriptKey = "scriptPath"
 
-    private(set) var repoPath: String
+    /// The squad repo you picked, as owner/name.
+    private(set) var selectedRepo: String
+    /// Your GitHub repos, for the picker.
+    var repos: [String] = []
+    /// Where each squad repo is cloned on this Mac, keyed by owner/name.
+    private(set) var localClones: [String: String]
     private(set) var customScriptPath: String
     var issues: [Issue] = []
     var me = ""
@@ -31,36 +37,50 @@ final class Lobby {
     var log: [String] = []
     var loadError: String?
     var isLoading = false
+    var isCloning = false
 
     @ObservationIgnored private var process: Process?
 
     init() {
-        repoPath = UserDefaults.standard.string(forKey: Self.repoKey) ?? ""
-        customScriptPath = UserDefaults.standard.string(forKey: Self.scriptKey) ?? ""
+        let defaults = UserDefaults.standard
+        selectedRepo = defaults.string(forKey: Self.repoKey) ?? ""
+        localClones = defaults.dictionary(forKey: Self.clonesKey) as? [String: String] ?? [:]
+        customScriptPath = defaults.string(forKey: Self.scriptKey) ?? ""
     }
 
     // MARK: - Where things live
 
+    private var home: URL { FileManager.default.homeDirectoryForCurrentUser }
+
+    /// Your clone of the picked repo, if this Mac has one.
     var repoURL: URL? {
-        guard !repoPath.isEmpty else { return nil }
-        let url = URL(fileURLWithPath: repoPath)
+        guard !selectedRepo.isEmpty, let path = localClones[selectedRepo] else { return nil }
+        let url = URL(fileURLWithPath: path)
         let git = url.appendingPathComponent(".git").path
         return FileManager.default.fileExists(atPath: git) ? url : nil
     }
 
-    /// The squad repo's own scripts/ready-up.sh, or a copy you pointed at.
+    /// ready-up.sh to run: the squad repo's own copy, one you picked, or the copy in
+    /// this Co-op Mode checkout (the folder the app was built from).
     var scriptURL: URL? {
-        if let repo = repoURL {
-            let bundled = repo.appendingPathComponent("scripts/ready-up.sh")
-            if FileManager.default.fileExists(atPath: bundled.path) { return bundled }
-        }
-        guard !customScriptPath.isEmpty,
-              FileManager.default.fileExists(atPath: customScriptPath) else { return nil }
-        return URL(fileURLWithPath: customScriptPath)
+        var candidates: [URL] = []
+        if let repo = repoURL { candidates.append(repo.appendingPathComponent("scripts/ready-up.sh")) }
+        if !customScriptPath.isEmpty { candidates.append(URL(fileURLWithPath: customScriptPath)) }
+        candidates.append(Self.scriptNextToSource)
+        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
+    /// <repo>/scripts/ready-up.sh, found from this source file's location at build time.
+    private nonisolated static let scriptNextToSource: URL = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()   // CoopLobby
+        .deletingLastPathComponent()   // Sources
+        .deletingLastPathComponent()   // CoopLobby package
+        .deletingLastPathComponent()   // app
+        .deletingLastPathComponent()   // repo root
+        .appendingPathComponent("scripts/ready-up.sh")
+
     var repoName: String {
-        repoURL?.lastPathComponent ?? "No repo picked"
+        selectedRepo.isEmpty ? "No repo picked" : selectedRepo
     }
 
     var isRunning: Bool {
@@ -78,17 +98,71 @@ final class Lobby {
         }
     }
 
-    // MARK: - Setup
+    // MARK: - Picking the repo
 
-    func chooseRepoFolder() {
-        if let url = pickFile(message: "Pick your clone of the squad repo", folders: true) {
-            repoPath = url.path
-            UserDefaults.standard.set(repoPath, forKey: Self.repoKey)
-            me = ""
-            issues = []
-            selected = nil
-            Task { await refresh() }
+    /// Picks the squad repo, by owner/name. Its co-op issues load from GitHub.
+    func selectRepo(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.contains("/"), trimmed != selectedRepo else { return }
+        selectedRepo = trimmed
+        UserDefaults.standard.set(selectedRepo, forKey: Self.repoKey)
+        issues = []
+        selected = nil
+        state = .idle
+        Task { await refresh() }
+    }
+
+    func loadRepos() async {
+        do {
+            let result = try await Shell.run([
+                "gh", "api", "--paginate",
+                "user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100",
+                "--jq", ".[].full_name",
+            ], in: home)
+            guard result.status == 0 else { return }
+            repos = result.stdout
+                .split(separator: "\n")
+                .map(String.init)
+                .filter { !$0.isEmpty }
+        } catch {
+            // The picker still takes a typed owner/name.
         }
+    }
+
+    /// Points the picked repo at a clone you already have.
+    func chooseLocalFolder() {
+        guard let url = pickFile(message: "Pick your clone of \(selectedRepo)", folders: true) else { return }
+        setClone(url)
+    }
+
+    /// Clones the picked repo into ~/Co-op/<name>.
+    func cloneRepo() async {
+        guard !selectedRepo.isEmpty, !isCloning else { return }
+        isCloning = true
+        defer { isCloning = false }
+        let parent = home.appendingPathComponent("Co-op")
+        try? FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        let name = selectedRepo.split(separator: "/").last.map(String.init) ?? selectedRepo
+        let target = parent.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: target.appendingPathComponent(".git").path) {
+            setClone(target)
+            return
+        }
+        do {
+            let result = try await Shell.run(["gh", "repo", "clone", selectedRepo, target.path], in: parent)
+            if result.status == 0 {
+                setClone(target)
+            } else {
+                loadError = "Clone failed: \(result.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
+            }
+        } catch {
+            loadError = "Clone failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func setClone(_ url: URL) {
+        localClones[selectedRepo] = url.path
+        UserDefaults.standard.set(localClones, forKey: Self.clonesKey)
     }
 
     func chooseScript() {
@@ -111,25 +185,28 @@ final class Lobby {
     // MARK: - Tasks from GitHub
 
     func refresh() async {
-        guard let repo = repoURL, !isLoading else { return }
+        guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         do {
             if me.isEmpty {
-                let who = try await Shell.run(["gh", "api", "user", "--jq", ".login"], in: repo)
+                let who = try await Shell.run(["gh", "api", "user", "--jq", ".login"], in: home)
                 guard who.status == 0 else {
                     loadError = "gh isn't signed in. Run `gh auth login` in Terminal."
                     return
                 }
                 me = who.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
             }
+            if repos.isEmpty { await loadRepos() }
+            guard !selectedRepo.isEmpty else { return }
             let list = try await Shell.run([
-                "gh", "issue", "list",
+                "gh", "issue", "list", "--repo", selectedRepo,
                 "--label", Self.taskLabel, "--state", "open", "--limit", "100",
                 "--json", "number,title,url,assignees,labels",
-            ], in: repo)
+            ], in: home)
             guard list.status == 0 else {
                 loadError = list.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+                issues = []
                 return
             }
             issues = try JSONDecoder()

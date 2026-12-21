@@ -4,15 +4,17 @@ import SwiftUI
 struct LobbyView: View {
     @Bindable var lobby: Lobby
 
+    @State private var typedRepo = ""
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             Divider()
-            if lobby.repoURL == nil {
-                setup
-            } else {
+            repoPicker
+            if !lobby.selectedRepo.isEmpty {
+                if lobby.repoURL == nil { cloneBar }
                 taskList
-                if lobby.scriptURL == nil { missingScript }
+                if lobby.repoURL != nil && lobby.scriptURL == nil { missingScript }
                 readyUpButtons
                 statusCard
                 logView
@@ -21,7 +23,7 @@ struct LobbyView: View {
             footer
         }
         .padding(12)
-        .frame(width: 360)
+        .frame(width: 380)
         .task { await lobby.refresh() }
     }
 
@@ -42,20 +44,62 @@ struct LobbyView: View {
         }
     }
 
-    // MARK: - First run
+    // MARK: - Repo
 
-    private var setup: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Pick your clone of the squad repo to see its co-op tasks.")
-                .font(.callout)
-            Button("Choose Repo Folder…") { lobby.chooseRepoFolder() }
-                .buttonStyle(.borderedProminent)
+    private var repoPicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("SQUAD REPO").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            HStack {
+                Menu {
+                    if lobby.repos.isEmpty {
+                        Text("Loading your repos…")
+                    }
+                    ForEach(lobby.repos, id: \.self) { name in
+                        Button(name) { lobby.selectRepo(name) }
+                    }
+                } label: {
+                    Text(lobby.selectedRepo.isEmpty ? "Pick a repo" : lobby.selectedRepo)
+                        .lineLimit(1)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                Spacer()
+            }
+            HStack {
+                TextField("or type owner/name", text: $typedRepo)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { useTypedRepo() }
+                Button("Use") { useTypedRepo() }
+                    .disabled(!typedRepo.contains("/"))
+            }
+            .controlSize(.small)
+        }
+    }
+
+    private func useTypedRepo() {
+        lobby.selectRepo(typedRepo)
+        typedRepo = ""
+    }
+
+    private var cloneBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Ready Up needs a clone of \(lobby.selectedRepo) on this Mac.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Button(lobby.isCloning ? "Cloning…" : "Clone to ~/Co-op") {
+                    Task { await lobby.cloneRepo() }
+                }
+                .disabled(lobby.isCloning)
+                Button("I Have a Clone…") { lobby.chooseLocalFolder() }
+            }
+            .controlSize(.small)
         }
     }
 
     private var missingScript: some View {
         HStack {
-            Text("No scripts/ready-up.sh in this repo.")
+            Text("Can't find ready-up.sh.")
                 .font(.caption)
                 .foregroundStyle(.orange)
             Spacer()
@@ -72,7 +116,7 @@ struct LobbyView: View {
             if let error = lobby.loadError {
                 Text(error).font(.caption).foregroundStyle(.red)
             } else if lobby.issues.isEmpty && !lobby.isLoading {
-                Text("No open co-op tasks. Ask your raid leader for some.")
+                Text("No open co-op tasks in this repo. Ask your raid leader for some.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -100,7 +144,9 @@ struct LobbyView: View {
     }
 
     private var canReadyUp: Bool {
-        guard let issue = selectedIssue, lobby.scriptURL != nil, !lobby.isRunning else { return false }
+        guard let issue = selectedIssue, lobby.repoURL != nil, lobby.scriptURL != nil, !lobby.isRunning else {
+            return false
+        }
         return issue.status(for: lobby.me).canReadyUp
     }
 
@@ -187,10 +233,12 @@ struct LobbyView: View {
                 Image(systemName: "arrow.clockwise")
             }
             .help("Refresh tasks")
-            .disabled(lobby.repoURL == nil || lobby.isLoading)
+            .disabled(lobby.isLoading)
 
-            Button("Change Repo…") { lobby.chooseRepoFolder() }
-                .disabled(lobby.isRunning)
+            if lobby.repoURL != nil {
+                Button("Change Clone…") { lobby.chooseLocalFolder() }
+                    .disabled(lobby.isRunning)
+            }
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }
         }

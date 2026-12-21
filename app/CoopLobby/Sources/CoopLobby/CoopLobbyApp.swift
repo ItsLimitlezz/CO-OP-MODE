@@ -2,13 +2,19 @@ import AppKit
 import Observation
 import SwiftUI
 
+/// Starts the app with plain AppKit. A SwiftUI App needs at least one scene, and even an empty
+/// Settings scene can pop up a blank window, so there are no scenes at all: just the menu bar
+/// icon, its dropdown and the HUD.
 @main
-struct CoopLobbyApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+@MainActor
+enum CoopLobbyMain {
+    private static let delegate = AppDelegate()
 
-    var body: some Scene {
-        // The app lives in the menu bar and the little HUD; it has no regular windows.
-        Settings { EmptyView() }
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)   // no Dock icon, no main window
+        app.delegate = delegate
+        app.run()
     }
 }
 
@@ -23,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)   // no Dock icon
+        NSApp.windows.filter { !($0 is HUDPanel) && $0.isVisible && $0.styleMask.contains(.titled) }
+            .forEach { $0.close() }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.target = self
@@ -44,6 +52,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if lobby.hudVisible { showHUD() }
         Task { await lobby.refresh() }
         lobby.startPolling()
+    }
+
+    // Clicking the app in Xcode or Finder again shouldn't open any window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        false
     }
 
     // Faster polling while the dropdown is open, and a fresh list the moment it opens.

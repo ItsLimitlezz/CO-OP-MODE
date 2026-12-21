@@ -30,4 +30,10 @@ assert.strictEqual(core.runResult({ code: null, signal: 'SIGINT', issue: 3, outp
 assert.strictEqual(core.stripColors('\x1b[1;36m[co-op]\x1b[0m hi'), '[co-op] hi');
 assert.ok(core.findScript(null, require('path').join(__dirname, '..', '..', 'scripts')).endsWith('ready-up.sh'));
 
+assert.ok(core.remoteMatches('https://github.com/ItsLimitlezz/CO-OP-MODE.git', 'itslimitlezz/co-op-mode'));
+assert.ok(core.remoteMatches('git@github.com:ItsLimitlezz/CO-OP-MODE.git', 'ItsLimitlezz/CO-OP-MODE'));
+assert.ok(core.remoteMatches('https://github.com/o/r', 'o/r'));
+assert.ok(!core.remoteMatches('https://github.com/o/other.git', 'o/r'));
+assert.ok(!core.remoteMatches('', 'o/r'));
+
 console.log('core tests passed');

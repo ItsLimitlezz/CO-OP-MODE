@@ -50,6 +50,22 @@ function gh(args, cwd = os.homedir()) {
   });
 }
 
+function originOf(dir) {
+  return new Promise((resolve) => {
+    execFile('git', ['-C', dir, 'remote', 'get-url', 'origin'], { env: toolEnv(), windowsHide: true },
+      (err, stdout) => resolve(err ? '' : stdout.trim()));
+  });
+}
+
+/** Throws unless dir is a clone whose origin is the picked repo, so Ready Up can't hit another project. */
+async function checkClone(dir, repo) {
+  if (!core.isGitClone(dir)) throw new Error('That folder is not a git clone.');
+  const origin = await originOf(dir);
+  if (!core.remoteMatches(origin, repo)) {
+    throw new Error(`That folder is a clone of ${origin || 'something else'}, not ${repo}.`);
+  }
+}
+
 function cloneDir() {
   const dir = settings.clones[settings.selectedRepo];
   return core.isGitClone(dir) ? dir : null;
@@ -114,7 +130,7 @@ ipcMain.handle('choose-clone', async () => {
   });
   if (result.canceled || !result.filePaths[0]) return snapshot();
   const dir = result.filePaths[0];
-  if (!core.isGitClone(dir)) throw new Error('That folder is not a git clone.');
+  await checkClone(dir, settings.selectedRepo);
   settings.clones[settings.selectedRepo] = dir;
   saveSettings(settings);
   return snapshot();
@@ -124,7 +140,9 @@ ipcMain.handle('clone', async () => {
   const repo = settings.selectedRepo;
   if (!repo) throw new Error('Pick a repo first.');
   const target = core.defaultCloneDir(repo);
-  if (!core.isGitClone(target)) {
+  if (core.isGitClone(target)) {
+    await checkClone(target, repo); // an older clone of another repo with the same name
+  } else {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     await gh(['repo', 'clone', repo, target], path.dirname(target));
   }
@@ -133,10 +151,11 @@ ipcMain.handle('clone', async () => {
   return snapshot();
 });
 
-ipcMain.handle('ready-up', (_e, issue, dryRun) => {
+ipcMain.handle('ready-up', async (_e, issue, dryRun) => {
   if (run) throw new Error('A run is already going.');
   const dir = cloneDir();
   if (!dir) throw new Error('Clone the repo first.');
+  await checkClone(dir, settings.selectedRepo);
   const script = core.findScript(dir);
   if (!script) throw new Error("Can't find ready-up.sh.");
   const bash = core.findBash();

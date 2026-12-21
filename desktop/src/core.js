@@ -84,6 +84,13 @@ function findScript(cloneDir, bundledDir = path.join(__dirname, '..', '..', 'scr
   return candidates.find((p) => fs.existsSync(p)) || null;
 }
 
+/** True if a git remote URL points at owner/name (https or ssh, any case, with or without .git). */
+function remoteMatches(remoteUrl, repo) {
+  if (!remoteUrl || !repo) return false;
+  const m = String(remoteUrl).trim().match(/github\.com[:/]+([^/]+\/[^/]+?)(?:\.git)?\/?$/i);
+  return !!m && m[1].toLowerCase() === repo.toLowerCase();
+}
+
 /** Git Bash wants /c/Users/... style paths for the script argument. */
 function toBashPath(p, platform = process.platform) {
   if (platform !== 'win32') return p;
@@ -102,4 +109,5 @@ module.exports = {
   isGitClone,
   findScript,
   toBashPath,
+  remoteMatches,
 };

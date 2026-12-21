@@ -1,0 +1,110 @@
+# Co-op Mode: ready-up script (milestone 1)
+
+Your squad shares one GitHub repo. The raid leader writes tasks as GitHub issues labeled `co-op`.
+Each squad member runs `ready-up.sh` on their own Mac. It claims a task, has **their own**
+Claude Code do it on a new branch, then opens a pull request for the raid leader to review and merge.
+
+Nobody uses anyone else's Claude plan or login. Each person spends their own usage, by choice.
+
+## What happens when you ready up
+
+1. Picks the lowest-numbered open `co-op` issue assigned to you. If none, takes an unassigned one.
+   Issues already labeled `co-op:in-progress` are skipped.
+2. Claims it: assigns you and adds `co-op:in-progress`, so squadmates don't double up.
+3. Makes a branch from the default branch: `co-op/<issue>-<short-title>-<you>`.
+4. Runs Claude Code headless (`claude -p`) with the issue as the task.
+5. Commits what Claude changed, pushes the branch, opens a PR that says `Closes #<issue>`,
+   with Claude's summary, turn count and estimated usage in the description.
+6. Drops `co-op:in-progress` (you stay assigned while the PR waits for review) and puts you back
+   on the branch you started from.
+
+If anything fails, the task goes back to the squad: the label comes off, you're unassigned
+(unless the leader assigned it to you), and Claude's half-done changes are thrown away.
+Pass `--keep-branch` to keep them for a look instead.
+
+If Claude stops because you hit a usage limit, the script says you're **dead until it resets**,
+hands the task back and exits with code 3. The future lobby will read that.
+
+## Setup (each squad member, once)
+
+```bash
+brew install gh jq          # jq is optional, it adds cost and turn stats to the PR
+gh auth login               # your own GitHub account, with access to the squad repo
+npm install -g @anthropic-ai/claude-code   # or your usual Claude Code install
+claude                      # sign in once with your own Claude Pro/Max account, then quit
+git clone https://github.com/<leader>/<squad-repo>.git && cd <squad-repo>
+```
+
+Put `scripts/ready-up.sh` somewhere on your PATH, or run it from this repo.
+
+## Use
+
+```bash
+ready-up.sh --dry-run      # which task would I get? changes nothing
+ready-up.sh                # go
+ready-up.sh --issue 12     # take a specific issue
+ready-up.sh --draft        # open the PR as a draft
+ready-up.sh --help
+```
+
+Run it from inside your clone, with no uncommitted changes.
+
+## Raid leader setup
+
+- Create a `co-op` label and write each task as an issue with that label. Small, clear issues
+  work best: one feature or fix, what "done" looks like, which files matter.
+- Assign an issue to a squadmate to hand it to them, or leave it unassigned for anyone.
+- The script creates `co-op:in-progress` the first time someone readies up.
+- Protect `main` (Settings > Branches) so co-op PRs need your review before merging.
+
+## Settings
+
+Set as environment variables, or as `KEY=value` lines in `.co-op/config` at the repo root
+(read as plain data, never run). Environment variables win.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `COOP_LABEL` | `co-op` | Label that marks squad tasks |
+| `COOP_CLAIM_LABEL` | `co-op:in-progress` | Label added while someone works a task |
+| `COOP_ALLOW_UNASSIGNED` | `1` | `0` = only take tasks assigned to you |
+| `COOP_PERMISSION_MODE` | `acceptEdits` | Claude Code permission mode |
+| `COOP_ALLOWED_TOOLS` | read, edit, read-only git | Tools Claude may use without asking |
+| `COOP_TEST_CMD` | none | A test command Claude may run, e.g. `swift test` |
+| `COOP_MODEL` | Claude Code default | Model to use, e.g. `opus` |
+| `COOP_EXTRA_PROMPT` | none | One line of extra instructions for every task |
+
+Example `.co-op/config` for a Swift package:
+
+```
+COOP_TEST_CMD=swift test
+COOP_EXTRA_PROMPT=Use Swift concurrency, no new dependencies.
+```
+
+### About permissions
+
+Headless Claude Code can't stop and ask you. By default it may read and edit files and run
+read-only git commands, and nothing else. Add your test command with `COOP_TEST_CMD` so it can
+check its work. Avoid `bypassPermissions` unless the repo is sandboxed: the issue text is the
+prompt, and anyone who can write issues can steer it.
+
+## Run logs
+
+Every run saves Claude Code's JSON result to `~/.co-op/runs/`. Those files are the raw data for
+the scoreboard later: turns, estimated cost, success or failure.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | PR opened, or nothing to do |
+| 1 | Setup problem (missing tool, dirty tree, branch already exists) |
+| 3 | Usage limit hit, you're dead until it resets |
+| 4 | Claude Code errored |
+| 5 | Claude finished but changed no files |
+
+## Tested
+
+The happy path, dry run, usage-limit path, `--keep-branch`, dirty tree and branch collisions
+were run against a local git remote with stand-in `gh` and `claude` commands. It hasn't run
+against real GitHub and Claude Code yet, so the first real run is the real test.
+Written for macOS's bash 3.2 and Linux bash 5.

@@ -316,7 +316,7 @@ rm -f "$PROMPT_FILE"
 SUMMARY=""; COST=""; TURNS=""; IS_ERROR="false"
 if [[ "$HAVE_JQ" == "1" ]] && jq -e . "$RUN_LOG" >/dev/null 2>&1; then
   SUMMARY="$(jq -r '.result // empty' "$RUN_LOG")"
-  COST="$(jq -r '.total_cost_usd // empty' "$RUN_LOG")"
+  COST="$(jq -r '.total_cost_usd // empty | if type == "number" then (. * 100 | round / 100) else . end' "$RUN_LOG")"
   TURNS="$(jq -r '.num_turns // empty' "$RUN_LOG")"
   IS_ERROR="$(jq -r '.is_error // false' "$RUN_LOG")"
 else

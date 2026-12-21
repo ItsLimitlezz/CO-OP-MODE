@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>Co-op Lobby</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="logo">🎮</div>
+    <div>
+      <h1>Co-op Mode</h1>
+      <div id="who" class="muted">Connecting to GitHub…</div>
+    </div>
+    <div id="spinner" class="spinner" hidden></div>
+  </header>
+
+  <section>
+    <h2>Squad repo</h2>
+    <div class="row">
+      <input id="repoInput" list="repoList" placeholder="Pick or type owner/name" autocomplete="off">
+      <datalist id="repoList"></datalist>
+      <button id="useRepo">Use</button>
+    </div>
+    <div id="cloneBar" class="note" hidden>
+      <span>Ready Up needs a clone of this repo on your computer.</span>
+      <div class="row">
+        <button id="cloneBtn">Clone to ~/Co-op</button>
+        <button id="chooseCloneBtn">I have a clone…</button>
+      </div>
+    </div>
+    <div id="cloneInfo" class="muted small" hidden></div>
+  </section>
+
+  <section id="tasksSection" hidden>
+    <h2>Tasks <button id="refresh" class="link" title="Refresh">↻</button></h2>
+    <div id="error" class="error" hidden></div>
+    <ul id="tasks"></ul>
+    <div id="empty" class="muted small" hidden>No open co-op tasks in this repo. Ask your raid leader for some.</div>
+  </section>
+
+  <section id="actions" hidden>
+    <div class="row">
+      <button id="readyUp" class="primary" disabled>⚡ Ready Up</button>
+      <button id="dryRun" disabled title="Shows which task and branch you'd get. Uses no Claude usage.">Dry Run</button>
+      <button id="stop" class="danger" hidden>Stop</button>
+    </div>
+    <div id="status" class="status" hidden></div>
+    <details>
+      <summary>Log</summary>
+      <pre id="log">Nothing yet.</pre>
+    </details>
+  </section>
+
+  <div id="warn" class="error small" hidden></div>
+  <script src="renderer.js"></script>
+</body>
+</html>

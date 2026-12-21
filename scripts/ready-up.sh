@@ -205,7 +205,11 @@ release_claim() {
   fi
   local args=()
   [[ "$LOST_RACE" == "1" ]] || args+=(--remove-label "$CLAIM_LABEL")
-  [[ "$done" == "1" || "$WAS_MINE" == "true" ]] || args+=(--remove-assignee "@me")
+  # Keep the assignment if the task stays yours: PR open, the leader gave it to you,
+  # or another run of yours won the race.
+  if [[ "$done" != "1" && "$WAS_MINE" != "true" && ! ( "$LOST_RACE" == "1" && "${WINNER_LOGIN:-}" == "$ME" ) ]]; then
+    args+=(--remove-assignee "@me")
+  fi
   if [[ ${#args[@]} -gt 0 ]]; then
     gh issue edit "$ISSUE" --repo "$REPO" "${args[@]}" >/dev/null 2>&1 || true
   fi
@@ -216,7 +220,11 @@ cleanup_on_fail() {
   local code=$?
   [[ $code -ne 0 ]] || return 0
   if [[ "$LOST_RACE" == "1" ]]; then
-    warn "A squadmate claimed #$ISSUE a moment before you. Backing off, run again for another task."
+    if [[ "${WINNER_LOGIN:-}" == "$ME" ]]; then
+      warn "Another ready-up of yours already claimed #$ISSUE. Backing off."
+    else
+      warn "A squadmate claimed #$ISSUE a moment before you. Backing off, run again for another task."
+    fi
   else
     warn "Run failed (exit $code). Handing #$ISSUE back to the squad."
   fi
@@ -260,8 +268,11 @@ for page in 1 2 3 4 5 6 7 8 9 10; do
   claims+="$(printf '%s\n' "$chunk" | grep -v '^COUNT ' || true)"$'\n'
   [[ "${count:-0}" -lt 100 ]] && break
 done
-WINNER="$(printf '%s' "$claims" | sed '/^$/d' | sort -n | head -1 | cut -d' ' -f2)"
-if [[ -n "$WINNER" && "$WINNER" != "$ME" ]]; then
+# Compare comment IDs, not logins: the same person can ready up twice from two clones.
+WINNER_LINE="$(printf '%s' "$claims" | sed '/^$/d' | sort -n | head -1)"
+WINNER_ID="${WINNER_LINE%% *}"
+WINNER_LOGIN="${WINNER_LINE#* }"
+if [[ -n "$WINNER_ID" && "$WINNER_ID" != "$CLAIM_COMMENT_ID" ]]; then
   LOST_RACE=1
   exit 6
 fi

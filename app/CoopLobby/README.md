@@ -27,6 +27,13 @@ Building and opening the app uses no Claude usage. You need `gh` signed in (`gh 
   Claude usage.
 - **Stop:** stops the run and hands the task back to the squad.
 
+## Live task list
+
+The task list refreshes itself every 10 seconds while the lobby or HUD is showing (every 60 when
+both are hidden, and not during your own run), so you see a Free task flip to a squadmate's name.
+If someone takes the task you picked, the lobby tells you. The claim check at Ready Up still decides
+any tie.
+
 ## The header
 
 In the HUD and the lobby, next to the repo name, is your stage (In Lobby, Ready Up, Warm-up, In Game, Victory, DNF, Dead) and a

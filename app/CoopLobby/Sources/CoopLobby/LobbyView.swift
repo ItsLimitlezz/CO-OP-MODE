@@ -135,7 +135,7 @@ struct LobbyView: View {
                             status: issue.status(for: lobby.me),
                             isSelected: lobby.selected == issue.number
                         ) {
-                            lobby.selected = issue.number
+                            lobby.select(issue.number)
                         }
                     }
                 }
@@ -328,6 +328,7 @@ enum Headline {
         case .failed(let message):
             return message
         case .idle:
+            if let notice = lobby.takenNotice { return notice }
             if let issue = lobby.selectedIssue, lobby.canReadyUp { return "#\(issue.number) picked. Ready when you are." }
             if lobby.selectedRepo.isEmpty { return "Pick a squad repo to join its lobby." }
             return "Pick a task to get ready."

@@ -30,6 +30,9 @@ Then pick the squad repo (or type `owner/name`). Ready Up needs a clone of that 
 The window stays on top of your other windows and can be resized. The header shows the repo,
 your stage (In Lobby, Ready Up, In Game, Victory, DNF, Dead) and what Claude is doing right now.
 
+The task list refreshes itself every 10 seconds while the window is showing, so you see tasks get
+claimed. If someone takes the task you picked, the header tells you.
+
 **Dry Run** uses no Claude usage. **Ready Up** spends your own Claude usage.
 
 ## Notes

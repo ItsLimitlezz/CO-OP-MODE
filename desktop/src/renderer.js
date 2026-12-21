@@ -17,6 +17,7 @@ let selected = null;
 let running = false;
 let run = { kind: 'idle' }; // the last run's result, or { kind: 'running', issue, dryRun }
 let activity = '';
+let takenNotice = '';
 
 function show(el, on) { el.hidden = !on; }
 function busy(on) { show(ui.spinner, on); }
@@ -48,6 +49,7 @@ function headlineOf() {
     return run.dryRun ? `Warm-up on #${run.issue}: ${now}` : `#${run.issue}: ${now}`;
   }
   if (run.kind !== 'idle' && run.text) return run.text;
+  if (takenNotice) return takenNotice;
   if (!state.selectedRepo) return 'Pick a squad repo to join its lobby.';
   if (isReady()) return `#${selected} picked. Ready when you are.`;
   return 'Pick a task to get ready.';
@@ -98,7 +100,7 @@ function renderTasks() {
     badge.textContent = issue.status.label;
 
     li.append(num, title, badge);
-    li.addEventListener('click', () => { selected = issue.number; renderTasks(); renderButtons(); });
+    li.addEventListener('click', () => { selected = issue.number; takenNotice = ''; renderTasks(); renderButtons(); });
     ui.tasks.appendChild(li);
   }
   show(ui.empty, issues.length === 0 && ui.error.hidden);
@@ -116,11 +118,21 @@ function renderButtons() {
   renderHeader();
 }
 
-async function loadIssues() {
+async function loadIssues(quiet = false) {
   if (!state.selectedRepo) return;
-  busy(true);
+  if (!quiet) busy(true);
   try {
-    issues = await coop.issues();
+    const fresh = await coop.issues();
+    // If the task you picked was free and a squadmate just claimed it, say so.
+    if (selected != null && !running) {
+      const before = issues.find((i) => i.number === selected);
+      const after = fresh.find((i) => i.number === selected);
+      if (before && before.status.canReadyUp && !(after && after.status.canReadyUp)) {
+        takenNotice = after ? `A squadmate just took #${selected}. Pick another task.` : `#${selected} is no longer open. Pick another task.`;
+        selected = null;
+      }
+    }
+    issues = fresh;
     show(ui.error, false);
     if (!issues.some((i) => i.number === selected)) selected = null;
   } catch (err) {
@@ -140,6 +152,7 @@ async function useRepo() {
   try {
     state = await coop.selectRepo(name);
     selected = null;
+    takenNotice = '';
     run = { kind: 'idle' };
     renderRepo();
     await loadIssues();
@@ -203,6 +216,23 @@ ui.chooseCloneBtn.addEventListener('click', async () => {
   renderRepo();
 });
 
+// Keep the list live so you see tasks get claimed: every 10 seconds while the window is showing,
+// every 60 when it's minimized or hidden, and not during your own run.
+let polling = false;
+function schedulePoll() {
+  const seconds = document.visibilityState === 'visible' ? 10 : 60;
+  setTimeout(async () => {
+    if (!running && !polling && state.selectedRepo) {
+      polling = true;
+      try { await loadIssues(true); } finally { polling = false; }
+    }
+    schedulePoll();
+  }, seconds * 1000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !running) loadIssues(true);
+});
+
 (async function init() {
   busy(true);
   state = await coop.state();
@@ -218,4 +248,5 @@ ui.chooseCloneBtn.addEventListener('click', async () => {
   }).catch(() => {});
   busy(false);
   await loadIssues();
+  schedulePoll();
 })();

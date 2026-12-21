@@ -49,6 +49,12 @@ final class Lobby {
     }
 
     @ObservationIgnored private var process: Process?
+    @ObservationIgnored private var fetching = false
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    /// True while the lobby dropdown is open, so the list refreshes faster.
+    var lobbyOpen = false
+    /// Shown when a task you picked gets claimed by someone else.
+    var takenNotice: String?
 
     init() {
         let defaults = UserDefaults.standard
@@ -141,6 +147,7 @@ final class Lobby {
         UserDefaults.standard.set(selectedRepo, forKey: Self.repoKey)
         issues = []
         selected = nil
+        takenNotice = nil
         state = .idle
         Task { await refresh() }
     }
@@ -241,10 +248,12 @@ final class Lobby {
 
     // MARK: - Tasks from GitHub
 
-    func refresh() async {
-        guard !isLoading else { return }
-        isLoading = true
-        defer { isLoading = false }
+    /// Reloads the task list. Background polls pass quiet so the spinner doesn't flicker.
+    func refresh(quiet: Bool = false) async {
+        guard !fetching else { return }
+        fetching = true
+        if !quiet { isLoading = true }
+        defer { fetching = false; isLoading = false }
         do {
             if me.isEmpty {
                 let who = try await Shell.run(["gh", "api", "user", "--jq", ".login"], in: home)
@@ -266,9 +275,21 @@ final class Lobby {
                 issues = []
                 return
             }
-            issues = try JSONDecoder()
+            let fresh = try JSONDecoder()
                 .decode([Issue].self, from: Data(list.stdout.utf8))
                 .sorted { $0.number < $1.number }
+            // If the task you picked was free and a squadmate just claimed it, say so.
+            if let pick = selected, !isRunning {
+                let wasOpen = issues.first { $0.number == pick }?.status(for: me).canReadyUp ?? false
+                let now = fresh.first { $0.number == pick }
+                if wasOpen && !(now?.status(for: me).canReadyUp ?? false) {
+                    takenNotice = now == nil
+                        ? "#\(pick) is no longer open. Pick another task."
+                        : "A squadmate just took #\(pick). Pick another task."
+                    selected = nil
+                }
+            }
+            issues = fresh
             if let pick = selected, !issues.contains(where: { $0.number == pick }) {
                 selected = nil
             }
@@ -276,6 +297,30 @@ final class Lobby {
         } catch {
             loadError = "Couldn't run gh: \(error.localizedDescription)"
         }
+    }
+
+    // MARK: - Keeping the list live
+
+    /// Polls GitHub so you see tasks get claimed: every 10 seconds while the lobby or HUD is
+    /// showing, every 60 when both are hidden, and not at all during your own run.
+    /// That's at most 360 gh calls an hour, well under GitHub's 5,000.
+    func startPolling() {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let visible = (self?.lobbyOpen ?? false) || (self?.hudVisible ?? false)
+                try? await Task.sleep(for: .seconds(visible ? 10 : 60))
+                guard let self, !Task.isCancelled else { return }
+                if !self.isRunning && !self.selectedRepo.isEmpty {
+                    await self.refresh(quiet: true)
+                }
+            }
+        }
+    }
+
+    func select(_ number: Int) {
+        selected = number
+        takenNotice = nil
     }
 
     // MARK: - Ready up

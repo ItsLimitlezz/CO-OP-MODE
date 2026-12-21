@@ -15,7 +15,7 @@ struct CoopLobbyApp: App {
 /// Two pieces: a tiny always-on-top HUD that says how your run is going, and the full lobby
 /// that drops down from the menu bar icon (or opens when you click the HUD).
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let lobby = Lobby()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
@@ -39,9 +39,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentViewController = host
         popover.behavior = .transient
         popover.animates = true
+        popover.delegate = self
 
         if lobby.hudVisible { showHUD() }
         Task { await lobby.refresh() }
+        lobby.startPolling()
+    }
+
+    // Faster polling while the dropdown is open, and a fresh list the moment it opens.
+    func popoverWillShow(_ notification: Notification) {
+        lobby.lobbyOpen = true
+        Task { await lobby.refresh(quiet: true) }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        lobby.lobbyOpen = false
     }
 
     /// Opens or closes the full lobby under the menu bar icon.

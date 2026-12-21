@@ -9,7 +9,7 @@ script for the task you pick.
 1. Open `app/CoopLobby/Package.swift` in Xcode 15 or later.
 2. Press Run. Two things appear (no Dock icon):
    - **The HUD:** a small strip that floats on top of your other windows and shows the repo, your
-     stage and what Claude is doing. Drag it anywhere. Click it to open the lobby.
+     stage and what Claude is doing. Drag it anywhere by any part of it. Click it to open the lobby.
    - **The lobby:** the full view (repos, tasks, Ready Up) drops down from the game controller
      icon in the menu bar.
 3. Pick the squad repo from your GitHub repos (or type `owner/name`), and pick a task.

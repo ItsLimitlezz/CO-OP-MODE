@@ -9,6 +9,10 @@ struct HUDView: View {
 
     var body: some View {
         HStack(spacing: 10) {
+            // A grip so it reads as a widget you can move, not a notification.
+            Image(systemName: "circle.grid.2x3.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(.quaternary)
             StageBadge(stage: lobby.stage, compact: true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(lobby.selectedRepo.isEmpty ? "Co-op Mode" : lobby.selectedRepo)
@@ -36,11 +40,12 @@ struct HUDView: View {
             .foregroundStyle(.tertiary)
             .help("Hide the HUD. The menu bar icon brings it back.")
         }
-        .padding(.horizontal, 12)
+        .padding(.leading, 10)
+        .padding(.trailing, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(FrostedBackground())
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
-        .help("Click to open the lobby")
+        .help("Click to open the lobby. Drag to move.")
     }
 }

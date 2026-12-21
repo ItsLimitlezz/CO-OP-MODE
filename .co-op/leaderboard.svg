@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="134" viewBox="0 0 520 134" role="img" aria-label="CO-OP LEADERBOARD for ItsLimitlezz/CO-OP-MODE">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1f2b"/><stop offset="1" stop-color="#0f1115"/>
+    </linearGradient>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, Helvetica, Arial, sans-serif; fill: #e8eaef; }
+    .title { font-size: 17px; font-weight: 800; letter-spacing: 1.5px; }
+    .repo { font-size: 12px; fill: #8b91a0; }
+    .rank { font-size: 16px; font-weight: 800; }
+    .name { font-size: 14px; font-weight: 600; }
+    .kills { font-size: 15px; font-weight: 800; }
+    .unit { font-size: 11px; font-weight: 500; fill: #8b91a0; }
+    .ini { font-size: 10px; font-weight: 700; fill: #8b91a0; }
+    .empty { font-size: 14px; fill: #8b91a0; }
+  </style>
+  <rect width="520" height="134" rx="14" fill="url(#bg)" stroke="#262b35"/>
+  <text x="24" y="36" class="title">🎮 CO-OP LEADERBOARD</text>
+  <text x="24" y="56" class="repo">ItsLimitlezz/CO-OP-MODE · merged co-op PRs</text>
+    <g>
+      <rect x="12" y="76" width="496" height="40" rx="8" fill="#ffffff" fill-opacity="0.025"/>
+      <text x="34" y="101" text-anchor="middle" class="rank" fill="#f2c94c">1</text>
+      <clipPath id="a0"><circle cx="74" cy="96" r="13"/></clipPath>
+      <image href="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD//gA7Q1JFQVRPUjogZ2QtanBlZyB2MS4wICh1c2luZyBJSkcgSlBFRyB2NjIpLCBxdWFsaXR5ID0gOTAK/9sAQwADAgIDAgIDAwMDBAMDBAUIBQUEBAUKBwcGCAwKDAwLCgsLDQ4SEA0OEQ4LCxAWEBETFBUVFQwPFxgWFBgSFBUU/9sAQwEDBAQFBAUJBQUJFA0LDRQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU/8AAEQgANAA0AwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/aAAwDAQACEQMRAD8A/KqiiigAor1r4P8A7MHxC+N8b3PhrQz/AGZEdsuq38gtrOI+8r4Fehal/wAE9firb6fNc6YfDviWaEZay0TWobm5PchYwct+FAHzHRWlrGh33hzUZrDVLKawvoG2S286FHRvQg9KzmOWJoASiiigAr1f9mT4Qp8b/jJoXhm6kNvpbFrrUJwOY7WIb5W/75H615RX1P8A8E3fE9r4Z/af00XKWs8up6Xe6ZawXqb4Jp5YsRpIvdSRgj3oA9t8S/DnWv2y7nSvDvw9+LfgPwv4OjSW20P4exanJHdRwRFg0k8McZMjuqGQk5G0j3rxr4Sfsjahrfiww+Fvjv4B0jxPa6tNpdnBHq88N5cSROV3wqI9zIxBKnHzAZGRX2r8Hfivpnh74a61qN1pv7P3wy+LD3smnJp/9jCxS2tUcpMLgRv5rl8EBdyjGCdwOKj+C3xV8I6GfG2pzx/s5+G/GWi3iWfhbU9G0ZLFJWMSGa5Mis0uzErRgKUJKSAnaRQB87/tN+An+KHwx8WXOu6ro/iD4vfCyaK11/WdFz5WqWb8CSTKqTJG3yMcckGvghvvGv1B+IPxF/s/9n34/LfeHvhVZaNc2NppNl4k+G+jGyXU7yZhK0TOWJkCDr6Nmvy+c5YmgBKKKKACr+k6pdaNqdrqNlM9td2sqyxSxnBRlOQR9CKoUoYjoaAPr7V/Hvwg/a0tob34g38vwy+KXlLFP4kgg87TtVZVwJLiMco+AMsOTxWbbfs4fAzwdMup+Kvj/pviPSojltM8K2EjXk3IwAZPlAPf0zXynuPHJ4oLFjknmgD3L9oP9oOz+Jum6H4P8IaH/wAIn8OPDoYaZo4fe8jn708z/wAcjdSTXhrfeNBdj1NJQAUUUUAOwKMCiigAwKMCiigAwKMCiigAwKKKKAP/2Q==" x="61" y="83" width="26" height="26" clip-path="url(#a0)"/>
+      <text x="98" y="101" class="name">ItsLimitlezz 👑</text>
+      <rect x="250" y="91" width="170" height="10" rx="5" fill="#262b35"/>
+      <rect x="250" y="91" width="170" height="10" rx="5" fill="#f2c94c"/>
+      <text x="496" y="101" text-anchor="end" class="kills">1 <tspan class="unit">kill</tspan></text>
+    </g>
+</svg>

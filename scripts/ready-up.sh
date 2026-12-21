@@ -357,12 +357,14 @@ else
 fi
 rm -f "$PROMPT_FILE"
 
-SUMMARY=""; COST=""; TURNS=""; IS_ERROR="false"
+SUMMARY=""; COST=""; TURNS=""; TOKENS=""; IS_ERROR="false"
 if [[ "$HAVE_JQ" == "1" ]] && jq -e . "$RUN_LOG" >/dev/null 2>&1; then
   SUMMARY="$(jq -r '.result // empty' "$RUN_LOG")"
   COST="$(jq -r '.total_cost_usd // empty | if type == "number" then (. * 100 | round / 100) else . end' "$RUN_LOG")"
   TURNS="$(jq -r '.num_turns // empty' "$RUN_LOG")"
   IS_ERROR="$(jq -r '.is_error // false' "$RUN_LOG")"
+  TOKENS="$(jq -r '.usage | select(. != null)
+    | (.input_tokens // 0) + (.output_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)' "$RUN_LOG" | tail -1)"
 else
   SUMMARY="(Install jq to put Claude's summary here. The full run log is on the squad member's machine.)"
 fi
@@ -399,8 +401,9 @@ PR_BODY_FILE="$(mktemp)"
   echo
   echo "---"
   echo "Readied up by @$ME with Co-op Mode $VERSION."
-  [[ -n "$TURNS" ]] && echo "Turns: $TURNS"
-  [[ -n "$COST" ]] && echo "Usage (Claude Code's estimate, USD): $COST"
+  if [[ -n "$TURNS" ]]; then echo "Turns: $TURNS"; fi
+  if [[ -n "$TOKENS" ]]; then echo "Tokens: $TOKENS"; fi
+  if [[ -n "$COST" ]]; then echo "Usage (Claude Code's estimate, USD): $COST"; fi
 } > "$PR_BODY_FILE"
 
 PR_ARGS=(--repo "$REPO" --base "$BASE" --head "$BRANCH" --title "#$ISSUE: $TITLE" --body-file "$PR_BODY_FILE")

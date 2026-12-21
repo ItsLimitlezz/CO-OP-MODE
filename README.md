@@ -10,6 +10,12 @@ leader reviews and merges the pull requests.
 
 </div>
 
+<div align="center">
+
+![Co-op leaderboard](.co-op/leaderboard.svg)
+
+</div>
+
 ---
 
 ## Why
@@ -52,7 +58,9 @@ backs off on its own.
 | [`scripts/ready-up.sh`](scripts/ready-up.sh) | The engine. Claims an issue, runs Claude Code, opens the PR. Works on its own in any terminal. |
 | [`app/CoopLobby`](app/CoopLobby) | **Mac app.** A floating, resizable lobby that stays on top of your editor, plus a menu bar icon. Swift and SwiftUI. |
 | [`desktop`](desktop) | **Windows and Linux app.** The same lobby built with Electron. Also runs on Mac. |
-| [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) | Where this is going: the live squad lobby and the scoreboard. |
+| [`scoreboard`](scoreboard) | **Scoreboard page.** Paste any public repo and see its leaderboard. Static, no accounts. |
+| [`leaderboard`](leaderboard) | **Top 10 card** for your README, kept fresh by a GitHub Action. Works on private repos. |
+| [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) | Where this is going: the live squad lobby and more. |
 
 ## Get in the game
 
@@ -92,6 +100,19 @@ cd your-squad-repo
 
 Full script docs, settings and exit codes are in [`docs/READY_UP.md`](docs/READY_UP.md).
 
+## Show off your squad
+
+Put a live top 10 on your repo's README. Add one workflow file and one image line, and a GitHub
+Action redraws the card every time a co-op PR merges. Setup is in [`leaderboard/`](leaderboard).
+
+```markdown
+![Co-op leaderboard](.co-op/leaderboard.svg)
+```
+
+Kills are merged co-op PRs, so nobody can fake their way up the board. Owners can disqualify a
+player by adding their login to `.co-op/banned`. Token counts stay off the board until they can be
+verified.
+
 ## For the raid leader
 
 - Write small, clear issues: one change each, with what "done" looks like.
@@ -103,8 +124,7 @@ Full script docs, settings and exit codes are in [`docs/READY_UP.md`](docs/READY
 ## Coming next
 
 - **Live lobby:** see the whole squad's status in real time, with chat for the trash talk.
-- **Scoreboard:** merged PRs are kills, commits are hit markers, tokens burned are bonus damage,
-  and an MVP at the end of every session.
+- **Verified token stats:** tokens burned as bonus damage, once the numbers can be checked.
 - **Hosted squads:** free to self-host, with a hosted option for squads that don't want to run a server.
 
 ---

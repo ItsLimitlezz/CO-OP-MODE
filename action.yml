@@ -1,0 +1,48 @@
+name: Co-op Mode leaderboard
+description: Draws a top 10 card of merged co-op pull requests and commits it to your repo for the README.
+author: ItsLimitlezz
+branding:
+  icon: award
+  color: yellow
+inputs:
+  path:
+    description: Where to write the SVG card.
+    default: .co-op/leaderboard.svg
+  top:
+    description: How many players to show.
+    default: '10'
+  title:
+    description: Title on the card.
+    default: CO-OP LEADERBOARD
+  token:
+    description: Token used to read pull requests and push the card.
+    default: ${{ github.token }}
+  commit:
+    description: Commit and push the card when it changes ("true" or "false").
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Draw the leaderboard card
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        COOP_OUTPUT: ${{ inputs.path }}
+        COOP_TOP: ${{ inputs.top }}
+        COOP_TITLE: ${{ inputs.title }}
+      run: node "${{ github.action_path }}/leaderboard/render.mjs"
+    - name: Commit the card if it changed
+      if: inputs.commit == 'true'
+      shell: bash
+      env:
+        CARD: ${{ inputs.path }}
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add -- "$CARD"
+        if git diff --cached --quiet; then
+          echo "Leaderboard unchanged."
+        else
+          git commit -m "Update co-op leaderboard"
+          git push
+        fi

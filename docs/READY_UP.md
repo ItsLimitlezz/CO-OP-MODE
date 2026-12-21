@@ -91,7 +91,11 @@ prompt, and anyone who can write issues can steer it.
 
 ## Run logs
 
-Every run saves Claude Code's JSON result to `~/.co-op/runs/`. Those files are the raw data for
+While Claude works, the script prints one `[co-op] activity:` line per step (for example
+`[co-op] activity: Editing Lobby.swift`), which the lobby apps show live. This needs `jq`.
+
+Every run saves Claude Code's JSON result to `~/.co-op/runs/`, next to the full event stream
+(`-stream.jsonl`). Those files are the raw data for
 the scoreboard later: turns, estimated cost, success or failure.
 
 ## Exit codes

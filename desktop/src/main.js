@@ -219,6 +219,7 @@ function createWindow() {
     title: 'Co-op Lobby',
     backgroundColor: '#15171c',
     autoHideMenuBar: true,
+    alwaysOnTop: true, // floats over your editor like a game overlay
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

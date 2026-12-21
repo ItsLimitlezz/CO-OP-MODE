@@ -7,13 +7,16 @@ const ui = {
   useRepo: $('useRepo'), cloneBar: $('cloneBar'), cloneBtn: $('cloneBtn'), chooseCloneBtn: $('chooseCloneBtn'),
   cloneInfo: $('cloneInfo'), tasksSection: $('tasksSection'), refresh: $('refresh'), error: $('error'),
   tasks: $('tasks'), empty: $('empty'), actions: $('actions'), readyUp: $('readyUp'), dryRun: $('dryRun'),
-  stop: $('stop'), status: $('status'), log: $('log'), warn: $('warn'),
+  stop: $('stop'), log: $('log'), warn: $('warn'),
+  repoTitle: $('repoTitle'), stage: $('stage'), headline: $('headline'), openPr: $('openPr'),
 };
 
 let state = {};
 let issues = [];
 let selected = null;
 let running = false;
+let run = { kind: 'idle' }; // the last run's result, or { kind: 'running', issue, dryRun }
+let activity = '';
 
 function show(el, on) { el.hidden = !on; }
 function busy(on) { show(ui.spinner, on); }
@@ -23,16 +26,41 @@ function message(err) {
   return String(err && err.message ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 }
 
-function setStatus(kind, text, url) {
-  ui.status.className = `status ${kind}`;
-  ui.status.textContent = text;
-  if (url) {
-    const a = document.createElement('a');
-    a.textContent = 'Open PR';
-    a.addEventListener('click', () => coop.openUrl(url));
-    ui.status.appendChild(a);
+function isReady() {
+  const issue = issues.find((i) => i.number === selected);
+  return !!issue && issue.status.canReadyUp && !!state.cloneDir && state.scriptFound && state.bashFound;
+}
+
+// Game-style stage under the repo name: In Lobby, Ready Up, Warm-up, In Game, Victory, DNF, Dead.
+function stageOf() {
+  switch (run.kind) {
+    case 'running': return run.dryRun ? ['warmUp', 'WARM-UP'] : ['inGame', 'IN GAME'];
+    case 'pr': return ['victory', 'VICTORY'];
+    case 'dead': return ['dead', 'DEAD'];
+    case 'failed': case 'stopped': case 'lostRace': case 'nothing': return ['dnf', 'DNF'];
+    default: return isReady() ? ['readyUp', 'READY UP'] : ['lobby', 'IN LOBBY'];
   }
-  show(ui.status, true);
+}
+
+function headlineOf() {
+  if (run.kind === 'running') {
+    const now = activity || 'Working…';
+    return run.dryRun ? `Warm-up on #${run.issue}: ${now}` : `#${run.issue}: ${now}`;
+  }
+  if (run.kind !== 'idle' && run.text) return run.text;
+  if (!state.selectedRepo) return 'Pick a squad repo to join its lobby.';
+  if (isReady()) return `#${selected} picked. Ready when you are.`;
+  return 'Pick a task to get ready.';
+}
+
+function renderHeader() {
+  ui.repoTitle.textContent = state.selectedRepo || 'Co-op Mode';
+  const [kind, label] = stageOf();
+  ui.stage.className = `stage ${kind}`;
+  ui.stage.textContent = label;
+  ui.headline.textContent = headlineOf();
+  ui.headline.title = ui.headline.textContent;
+  show(ui.openPr, run.kind === 'pr' && !!run.url);
 }
 
 function renderRepo() {
@@ -77,8 +105,7 @@ function renderTasks() {
 }
 
 function renderButtons() {
-  const issue = issues.find((i) => i.number === selected);
-  const ready = !!issue && issue.status.canReadyUp && !!state.cloneDir && state.scriptFound && state.bashFound;
+  const ready = isReady();
   ui.readyUp.disabled = !ready || running;
   ui.dryRun.disabled = !ready || running;
   show(ui.readyUp, !running);
@@ -86,6 +113,7 @@ function renderButtons() {
   show(ui.stop, running);
   ui.useRepo.disabled = running;
   ui.cloneBtn.disabled = running;
+  renderHeader();
 }
 
 async function loadIssues() {
@@ -112,7 +140,7 @@ async function useRepo() {
   try {
     state = await coop.selectRepo(name);
     selected = null;
-    ui.status.hidden = true;
+    run = { kind: 'idle' };
     renderRepo();
     await loadIssues();
   } catch (err) {
@@ -126,26 +154,31 @@ async function start(dryRun) {
   if (selected == null) return;
   ui.log.textContent = '';
   running = true;
+  run = { kind: 'running', issue: selected, dryRun };
+  activity = dryRun ? "Checking which branch you'd get" : `Claiming #${selected}`;
   renderButtons();
-  setStatus('running', dryRun ? `Dry run on #${selected}…` : `Your Claude is working on #${selected}…`);
   try {
     await coop.readyUp(selected, dryRun);
   } catch (err) {
     running = false;
+    run = { kind: 'failed', text: message(err) };
     renderButtons();
-    setStatus('failed', message(err));
   }
 }
 
 coop.onOutput((text) => {
   if (ui.log.textContent === 'Nothing yet.') ui.log.textContent = '';
+  const marker = '[co-op] activity: ';
+  const latest = text.split('\n').filter((l) => l.startsWith(marker)).pop();
+  if (latest) { activity = latest.slice(marker.length).trim(); renderHeader(); }
   ui.log.textContent += text;
   ui.log.scrollTop = ui.log.scrollHeight;
 });
 
 coop.onDone(async (result) => {
   running = false;
-  setStatus(result.kind, result.text, result.url);
+  activity = '';
+  run = result;
   renderButtons();
   await loadIssues();
 });
@@ -157,6 +190,7 @@ ui.refresh.addEventListener('click', loadIssues);
 ui.readyUp.addEventListener('click', () => start(false));
 ui.dryRun.addEventListener('click', () => start(true));
 ui.stop.addEventListener('click', () => coop.stop());
+ui.openPr.addEventListener('click', () => run.url && coop.openUrl(run.url));
 ui.cloneBtn.addEventListener('click', async () => {
   ui.cloneBtn.disabled = true;
   ui.cloneBtn.textContent = 'Cloning…';

@@ -38,6 +38,8 @@ final class Lobby {
     var loadError: String?
     var isLoading = false
     var isCloning = false
+    /// The newest thing Claude is doing during a run, e.g. "Editing Lobby.swift".
+    var activity = ""
 
     @ObservationIgnored private var process: Process?
 
@@ -81,6 +83,30 @@ final class Lobby {
 
     var repoName: String {
         selectedRepo.isEmpty ? "No repo picked" : selectedRepo
+    }
+
+    /// Where you are in the "match", shown under the repo name.
+    enum Stage: Equatable {
+        case lobby, readyUp, warmUp, inGame, victory, dnf, dead
+    }
+
+    var stage: Stage {
+        switch state {
+        case .running(_, let dryRun): return dryRun ? .warmUp : .inGame
+        case .prOpened: return .victory
+        case .dead: return .dead
+        case .failed, .lostRace, .nothingChanged: return .dnf
+        case .idle, .dryRunDone: return canReadyUp ? .readyUp : .lobby
+        }
+    }
+
+    var selectedIssue: Issue? {
+        issues.first { $0.number == selected }
+    }
+
+    var canReadyUp: Bool {
+        guard let issue = selectedIssue, repoURL != nil, scriptURL != nil, !isRunning else { return false }
+        return issue.status(for: me).canReadyUp
     }
 
     var isRunning: Bool {
@@ -252,6 +278,7 @@ final class Lobby {
     func readyUp(issue: Int, dryRun: Bool) {
         guard let repo = repoURL, let script = scriptURL, process == nil else { return }
         log = []
+        activity = dryRun ? "Checking which branch you'd get" : "Claiming #\(issue)"
         state = .running(issue: issue, dryRun: dryRun)
 
         let runner = Process()
@@ -309,6 +336,10 @@ final class Lobby {
         let lines = Shell.stripColors(text)
             .split(separator: "\n", omittingEmptySubsequences: true)
             .map(String.init)
+        let marker = "[co-op] activity: "
+        if let newest = lines.last(where: { $0.hasPrefix(marker) }) {
+            activity = String(newest.dropFirst(marker.count))
+        }
         log.append(contentsOf: lines)
         if log.count > 400 { log.removeFirst(log.count - 400) }
     }
@@ -317,6 +348,7 @@ final class Lobby {
         // Let the last lines of output land before reading them.
         try? await Task.sleep(for: .milliseconds(300))
         process = nil
+        activity = ""
 
         if signaled {
             state = .failed("Stopped. The task went back to the squad.")

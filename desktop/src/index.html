@@ -8,12 +8,16 @@
 </head>
 <body>
   <header>
-    <div class="logo">🎮</div>
-    <div>
-      <h1>Co-op Mode</h1>
-      <div id="who" class="muted">Connecting to GitHub…</div>
+    <div class="headrow">
+      <h1 id="repoTitle">Co-op Mode</h1>
+      <div id="spinner" class="spinner" hidden></div>
+      <span id="who" class="muted small">Connecting to GitHub…</span>
     </div>
-    <div id="spinner" class="spinner" hidden></div>
+    <div class="headrow">
+      <span id="stage" class="stage lobby">IN LOBBY</span>
+      <span id="headline" class="muted headline">Pick a squad repo to join its lobby.</span>
+      <button id="openPr" class="small" hidden>Open PR</button>
+    </div>
   </header>
 
   <section>
@@ -46,7 +50,6 @@
       <button id="dryRun" disabled title="Shows which task and branch you'd get. Uses no Claude usage.">Dry Run</button>
       <button id="stop" class="danger" hidden>Stop</button>
     </div>
-    <div id="status" class="status" hidden></div>
     <details>
       <summary>Log</summary>
       <pre id="log">Nothing yet.</pre>

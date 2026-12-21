@@ -27,6 +27,9 @@ npm start
 Then pick the squad repo (or type `owner/name`). Ready Up needs a clone of that repo, so press
 **Clone to ~/Co-op** or **I have a clone…**.
 
+The window stays on top of your other windows and can be resized. The header shows the repo,
+your stage (In Lobby, Ready Up, In Game, Victory, DNF, Dead) and what Claude is doing right now.
+
 **Dry Run** uses no Claude usage. **Ready Up** spends your own Claude usage.
 
 ## Notes

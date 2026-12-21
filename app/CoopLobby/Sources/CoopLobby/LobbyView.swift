@@ -7,7 +7,7 @@ struct LobbyView: View {
     @State private var typedRepo = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             header
             Divider()
             repoPicker
@@ -16,31 +16,75 @@ struct LobbyView: View {
                 taskList
                 if lobby.repoURL != nil && lobby.scriptURL == nil { missingScript }
                 readyUpButtons
-                statusCard
                 logView
+            } else {
+                Spacer(minLength: 0)
             }
             Divider()
             footer
         }
-        .padding(12)
-        .frame(width: 380)
+        .padding(.horizontal, 14)
+        .padding(.top, 30)       // room for the panel's close button
+        .padding(.bottom, 12)
+        .frame(minWidth: 360, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity, alignment: .top)
+        .background(FrostedBackground().ignoresSafeArea())
         .task { await lobby.refresh() }
     }
 
-    // MARK: - Header
+    // MARK: - Header: repo, stage, what's happening
 
     private var header: some View {
-        HStack {
-            Image(systemName: "gamecontroller.fill")
-                .font(.title2)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Co-op Mode").font(.headline)
-                Text(lobby.me.isEmpty ? lobby.repoName : "\(lobby.repoName) · @\(lobby.me)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(lobby.selectedRepo.isEmpty ? "Co-op Mode" : lobby.selectedRepo)
+                    .font(.title3.weight(.bold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                if lobby.isLoading { ProgressView().controlSize(.small) }
+                if !lobby.me.isEmpty {
+                    Text("@\(lobby.me)").font(.caption).foregroundStyle(.secondary)
+                }
             }
-            Spacer()
-            if lobby.isLoading { ProgressView().controlSize(.small) }
+            HStack(spacing: 8) {
+                StageBadge(stage: lobby.stage)
+                Text(headline)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .truncationMode(.tail)
+                    .animation(.default, value: headline)
+                Spacer(minLength: 0)
+                if case .prOpened(_, let url) = lobby.state {
+                    Button("Open PR") { NSWorkspace.shared.open(url) }
+                        .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    /// One line on what's going on, live while Claude works.
+    private var headline: String {
+        switch lobby.state {
+        case .running(let issue, let dryRun):
+            let now = lobby.activity.isEmpty ? "Working…" : lobby.activity
+            return dryRun ? "Warm-up on #\(issue): \(now)" : "#\(issue): \(now)"
+        case .prOpened(let issue, _):
+            return "PR open for #\(issue). Your raid leader can review it."
+        case .dryRunDone(let issue):
+            return "Warm-up done for #\(issue). Nothing claimed, no usage spent."
+        case .dead:
+            return "Usage limit hit. You're out until it resets, and the task went back to the squad."
+        case .lostRace(let issue):
+            return "A squadmate grabbed #\(issue) first. Pick another task."
+        case .nothingChanged(let issue):
+            return "Claude finished #\(issue) without changing any files."
+        case .failed(let message):
+            return message
+        case .idle:
+            if let issue = lobby.selectedIssue, lobby.canReadyUp { return "#\(issue.number) picked. Ready when you are." }
+            if lobby.selectedRepo.isEmpty { return "Pick a squad repo to join its lobby." }
+            return "Pick a task to get ready."
         }
     }
 
@@ -133,22 +177,11 @@ struct LobbyView: View {
                     }
                 }
             }
-            .frame(maxHeight: 180)
+            .frame(minHeight: 120, maxHeight: .infinity)
         }
     }
 
     // MARK: - Ready up
-
-    private var selectedIssue: Issue? {
-        lobby.issues.first { $0.number == lobby.selected }
-    }
-
-    private var canReadyUp: Bool {
-        guard let issue = selectedIssue, lobby.repoURL != nil, lobby.scriptURL != nil, !lobby.isRunning else {
-            return false
-        }
-        return issue.status(for: lobby.me).canReadyUp
-    }
 
     private var readyUpButtons: some View {
         HStack {
@@ -159,56 +192,21 @@ struct LobbyView: View {
                 .controlSize(.large)
             } else {
                 Button {
-                    if let issue = selectedIssue { lobby.readyUp(issue: issue.number, dryRun: false) }
+                    if let issue = lobby.selectedIssue { lobby.readyUp(issue: issue.number, dryRun: false) }
                 } label: {
                     Label("Ready Up", systemImage: "bolt.fill").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(!canReadyUp)
+                .disabled(!lobby.canReadyUp)
 
                 Button("Dry Run") {
-                    if let issue = selectedIssue { lobby.readyUp(issue: issue.number, dryRun: true) }
+                    if let issue = lobby.selectedIssue { lobby.readyUp(issue: issue.number, dryRun: true) }
                 }
                 .controlSize(.large)
-                .disabled(!canReadyUp)
+                .disabled(!lobby.canReadyUp)
                 .help("Shows which task and branch you'd get. Uses no Claude usage.")
             }
-        }
-    }
-
-    // MARK: - Status
-
-    @ViewBuilder
-    private var statusCard: some View {
-        switch lobby.state {
-        case .idle:
-            EmptyView()
-        case .running(let issue, let dryRun):
-            StatusLine(
-                symbol: "bolt.fill", color: .yellow,
-                text: dryRun ? "Dry run on #\(issue)…" : "Your Claude is working on #\(issue)…"
-            )
-        case .dryRunDone(let issue):
-            StatusLine(symbol: "eye", color: .blue,
-                       text: "Dry run OK for #\(issue). Nothing was claimed or run.")
-        case .prOpened(let issue, let url):
-            HStack {
-                StatusLine(symbol: "checkmark.seal.fill", color: .green, text: "PR open for #\(issue).")
-                Spacer()
-                Button("Open PR") { NSWorkspace.shared.open(url) }.controlSize(.small)
-            }
-        case .dead:
-            StatusLine(symbol: "xmark.octagon.fill", color: .red,
-                       text: "Dead. You hit your Claude usage limit. The task went back to the squad.")
-        case .lostRace(let issue):
-            StatusLine(symbol: "person.2.fill", color: .orange,
-                       text: "A squadmate grabbed #\(issue) first. Pick another task.")
-        case .nothingChanged(let issue):
-            StatusLine(symbol: "questionmark.circle", color: .orange,
-                       text: "Claude finished #\(issue) without changing any files.")
-        case .failed(let message):
-            StatusLine(symbol: "exclamationmark.triangle.fill", color: .red, text: message)
         }
     }
 
@@ -291,16 +289,54 @@ private struct IssueRow: View {
     }
 }
 
-private struct StatusLine: View {
-    let symbol: String
-    let color: Color
-    let text: String
+/// The game-style stage under the repo name: In Lobby, Ready Up, In Game, Victory, DNF, Dead.
+private struct StageBadge: View {
+    let stage: Lobby.Stage
 
     var body: some View {
-        Label {
-            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(color)
+        Label(title, systemImage: symbol)
+            .font(.caption.weight(.heavy))
+            .labelStyle(.titleAndIcon)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(color.opacity(0.2), in: Capsule())
+            .foregroundStyle(color)
+            .fixedSize()
+    }
+
+    private var title: String {
+        switch stage {
+        case .lobby: return "IN LOBBY"
+        case .readyUp: return "READY UP"
+        case .warmUp: return "WARM-UP"
+        case .inGame: return "IN GAME"
+        case .victory: return "VICTORY"
+        case .dnf: return "DNF"
+        case .dead: return "DEAD"
+        }
+    }
+
+    private var symbol: String {
+        switch stage {
+        case .lobby: return "person.3.fill"
+        case .readyUp: return "checkmark.circle.fill"
+        case .warmUp: return "figure.run"
+        case .inGame: return "bolt.fill"
+        case .victory: return "trophy.fill"
+        case .dnf: return "flag.slash.fill"
+        case .dead: return "xmark.octagon.fill"
+        }
+    }
+
+    private var color: Color {
+        switch stage {
+        case .lobby: return .secondary
+        case .readyUp: return .green
+        case .warmUp: return .blue
+        case .inGame: return .yellow
+        case .victory: return .green
+        case .dnf: return .orange
+        case .dead: return .red
         }
     }
 }

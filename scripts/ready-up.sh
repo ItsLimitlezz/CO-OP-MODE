@@ -314,14 +314,47 @@ P
 P
 } > "$PROMPT_FILE"
 
-CLAUDE_ARGS=(-p --output-format json --permission-mode "$PERMISSION_MODE" --allowedTools "$ALLOWED_TOOLS")
+# stream-json lets us show what Claude is doing while it works. The full stream goes to
+# STREAM_LOG and the final result line to RUN_LOG.
+CLAUDE_ARGS=(-p --output-format stream-json --verbose --permission-mode "$PERMISSION_MODE" --allowedTools "$ALLOWED_TOOLS")
 [[ -n "$MODEL" ]] && CLAUDE_ARGS+=(--model "$MODEL")
+STREAM_LOG="${RUN_LOG%.json}-stream.jsonl"
+: > "$STREAM_LOG"
+
+# One short line per tool Claude uses, e.g. "Editing Lobby.swift". Apps show the newest one.
+ACTIVITY_FILTER='select(.type == "assistant") | .message.content[]? | select(.type == "tool_use")
+  | (.input // {}) as $i
+  | (($i.file_path // $i.path // "") | tostring | split("/") | last) as $f
+  | if .name == "Read" then "Reading \($f)"
+    elif .name == "Edit" or .name == "MultiEdit" then "Editing \($f)"
+    elif .name == "Write" then "Writing \($f)"
+    elif .name == "Grep" then "Searching for \(($i.pattern // "") | tostring | .[0:40])"
+    elif .name == "Glob" then "Looking for \(($i.pattern // "") | tostring | .[0:40])"
+    elif .name == "Bash" then "Running \(($i.command // "") | tostring | .[0:60])"
+    elif .name == "TodoWrite" then "Planning the work"
+    else "Using \(.name)" end'
 
 log "Claude Code is working on #$ISSUE (this can take a while)..."
+printf '[co-op] activity: Starting Claude Code\n' >&2
 set +e
-claude "${CLAUDE_ARGS[@]}" < "$PROMPT_FILE" > "$RUN_LOG"
-CLAUDE_EXIT=$?
+claude "${CLAUDE_ARGS[@]}" < "$PROMPT_FILE" | while IFS= read -r line || [[ -n "$line" ]]; do
+  printf '%s\n' "$line" >> "$STREAM_LOG"
+  if [[ "$HAVE_JQ" == "1" ]]; then
+    printf '%s' "$line" | jq -r "$ACTIVITY_FILTER" 2>/dev/null | while IFS= read -r act; do
+      [[ -n "$act" ]] && printf '[co-op] activity: %s\n' "$act" >&2
+    done
+  fi
+done
+CLAUDE_EXIT=${PIPESTATUS[0]}
 set -e
+printf '[co-op] activity: Claude Code finished\n' >&2
+
+# The result line is the run's summary. If there isn't one, keep the whole stream for the checks below.
+if grep -q '"type":"result"' "$STREAM_LOG"; then
+  grep '"type":"result"' "$STREAM_LOG" | tail -1 > "$RUN_LOG"
+else
+  cp "$STREAM_LOG" "$RUN_LOG"
+fi
 rm -f "$PROMPT_FILE"
 
 SUMMARY=""; COST=""; TURNS=""; IS_ERROR="false"
@@ -336,7 +369,7 @@ fi
 
 if [[ $CLAUDE_EXIT -ne 0 || "$IS_ERROR" == "true" ]]; then
   # Usage limit hit = you're "dead" until reset. Hand the task back so someone else can take it.
-  if grep -qiE 'usage limit|limit reached|hit your limit|resets? (at|in)' "$RUN_LOG"; then
+  if grep -qiE 'usage limit|limit reached|hit your limit|resets? (at|in)' "$STREAM_LOG"; then
     warn "You hit a Claude usage limit. You're dead until it resets."
     warn "Releasing #$ISSUE so a squadmate can pick it up."
     exit 3

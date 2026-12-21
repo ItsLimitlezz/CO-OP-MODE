@@ -8,10 +8,11 @@ Nobody borrows anyone's plan or login. Each person runs work on their own accoun
 
 ## Status
 
-Milestone 1: the ready-up script.
+Milestone 1: the ready-up script, plus a first menu bar app.
 
 - [`scripts/ready-up.sh`](scripts/ready-up.sh): claim a `co-op` issue, run Claude Code headless on a new branch, open a PR.
 - [`docs/READY_UP.md`](docs/READY_UP.md): setup and usage for the script.
+- [`app/CoopLobby`](app/CoopLobby): Mac menu bar app with the task list and a Ready Up button.
 - [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md): phases, milestone 1 in detail, and the data model for the live lobby.
 
 ## Quick start

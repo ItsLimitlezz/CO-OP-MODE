@@ -38,6 +38,6 @@ Building and opening the app uses no Claude usage. You need `gh` signed in (`gh 
 - Needs macOS 14 or later.
 - The app runs the squad repo's own `scripts/ready-up.sh` if it has one, otherwise the copy in
   this Co-op Mode checkout, so any repo with `co-op` issues works.
-- This first version wasn't compiled before it was pushed. If Xcode shows an error, paste it
+- Builds in Xcode on macOS 14 or later. If Xcode shows an error, paste it
   back and it gets fixed.
 - Next: the live lobby (everyone's status in real time) and the scoreboard, from the build plan.

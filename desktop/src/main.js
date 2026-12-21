@@ -1,0 +1,224 @@
+// Co-op Lobby for Windows and Linux (works on macOS too). Electron main process.
+'use strict';
+
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { execFile, spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const core = require('./core');
+
+// ---------- settings ----------
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+
+function loadSettings() {
+  try {
+    return { selectedRepo: '', clones: {}, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) };
+  } catch {
+    return { selectedRepo: '', clones: {} };
+  }
+}
+
+function saveSettings(settings) {
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
+}
+
+let settings;
+let win;
+let run = null; // the ready-up process while it runs
+
+// ---------- running tools ----------
+function toolEnv() {
+  // Apps started from a desktop launcher can miss where gh and Claude Code live.
+  const extra = process.platform === 'win32'
+    ? []
+    : [path.join(os.homedir(), '.local', 'bin'), '/usr/local/bin', '/opt/homebrew/bin'];
+  const sep = process.platform === 'win32' ? ';' : ':';
+  return { ...process.env, PATH: [process.env.PATH, ...extra].filter(Boolean).join(sep), NO_COLOR: '1' };
+}
+
+function gh(args, cwd = os.homedir()) {
+  return new Promise((resolve, reject) => {
+    execFile('gh', args, { cwd, env: toolEnv(), maxBuffer: 20 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
+      if (err) {
+        if (err.code === 'ENOENT') return reject(new Error('GitHub CLI (gh) is not installed or not on PATH.'));
+        return reject(new Error((stderr || err.message).trim()));
+      }
+      resolve(stdout);
+    });
+  });
+}
+
+function cloneDir() {
+  const dir = settings.clones[settings.selectedRepo];
+  return core.isGitClone(dir) ? dir : null;
+}
+
+function snapshot() {
+  const dir = cloneDir();
+  return {
+    selectedRepo: settings.selectedRepo,
+    cloneDir: dir,
+    scriptFound: !!core.findScript(dir),
+    bashFound: !!core.findBash(),
+    running: !!run,
+  };
+}
+
+// ---------- IPC ----------
+ipcMain.handle('state', () => snapshot());
+
+let me = '';
+async function getMe() {
+  if (!me) me = (await gh(['api', 'user', '--jq', '.login'])).trim();
+  return me;
+}
+
+ipcMain.handle('me', () => getMe());
+
+ipcMain.handle('repos', async () => {
+  const out = await gh([
+    'api', '--paginate',
+    'user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100',
+    '--jq', '.[].full_name',
+  ]);
+  return out.split('\n').map((s) => s.trim()).filter(Boolean);
+});
+
+ipcMain.handle('select-repo', (_e, repo) => {
+  const name = String(repo || '').trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(name)) throw new Error('Use the form owner/name.');
+  settings.selectedRepo = name;
+  saveSettings(settings);
+  return snapshot();
+});
+
+ipcMain.handle('issues', async () => {
+  if (!settings.selectedRepo) return [];
+  const out = await gh([
+    'issue', 'list', '--repo', settings.selectedRepo,
+    '--label', core.TASK_LABEL, '--state', 'open', '--limit', '100',
+    '--json', 'number,title,url,assignees,labels',
+  ]);
+  const login = await getMe().catch(() => '');
+  return JSON.parse(out)
+    .sort((a, b) => a.number - b.number)
+    .map((issue) => ({ number: issue.number, title: issue.title, url: issue.url, status: core.issueStatus(issue, login) }));
+});
+
+ipcMain.handle('choose-clone', async () => {
+  const result = await dialog.showOpenDialog(win, {
+    title: `Pick your clone of ${settings.selectedRepo}`,
+    properties: ['openDirectory'],
+  });
+  if (result.canceled || !result.filePaths[0]) return snapshot();
+  const dir = result.filePaths[0];
+  if (!core.isGitClone(dir)) throw new Error('That folder is not a git clone.');
+  settings.clones[settings.selectedRepo] = dir;
+  saveSettings(settings);
+  return snapshot();
+});
+
+ipcMain.handle('clone', async () => {
+  const repo = settings.selectedRepo;
+  if (!repo) throw new Error('Pick a repo first.');
+  const target = core.defaultCloneDir(repo);
+  if (!core.isGitClone(target)) {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    await gh(['repo', 'clone', repo, target], path.dirname(target));
+  }
+  settings.clones[repo] = target;
+  saveSettings(settings);
+  return snapshot();
+});
+
+ipcMain.handle('ready-up', (_e, issue, dryRun) => {
+  if (run) throw new Error('A run is already going.');
+  const dir = cloneDir();
+  if (!dir) throw new Error('Clone the repo first.');
+  const script = core.findScript(dir);
+  if (!script) throw new Error("Can't find ready-up.sh.");
+  const bash = core.findBash();
+  if (!bash) throw new Error('Git Bash not found. Install Git for Windows (Claude Code needs it too).');
+
+  const n = Number(issue);
+  if (!Number.isInteger(n) || n <= 0) throw new Error('Bad issue number.');
+  const args = [core.toBashPath(script), '--issue', String(n)];
+  if (dryRun) args.push('--dry-run');
+
+  let output = '';
+  const child = spawn(bash, args, {
+    cwd: dir,
+    env: toolEnv(),
+    // Own process group on Linux/macOS, so Stop reaches Claude Code too.
+    detached: process.platform !== 'win32',
+    windowsHide: true,
+  });
+  run = child;
+
+  const onData = (chunk) => {
+    const text = core.stripColors(chunk.toString());
+    output += text;
+    if (!win.isDestroyed()) win.webContents.send('run-output', text);
+  };
+  child.stdout.on('data', onData);
+  child.stderr.on('data', onData);
+  child.on('error', (err) => onData(`\n${err.message}\n`));
+  child.on('close', (code, signal) => {
+    run = null;
+    const result = core.runResult({ code, signal, dryRun: !!dryRun, output, issue: n });
+    if (!win.isDestroyed()) win.webContents.send('run-done', result);
+  });
+  return true;
+});
+
+function stopRun() {
+  if (!run) return false;
+  if (process.platform === 'win32') {
+    // Windows has no Ctrl-C for a background process, so end the whole tree.
+    spawn('taskkill', ['/pid', String(run.pid), '/T', '/F'], { windowsHide: true });
+  } else {
+    try { process.kill(-run.pid, 'SIGINT'); } catch { run.kill('SIGINT'); }
+  }
+  return true;
+}
+
+ipcMain.handle('stop', () => stopRun());
+
+ipcMain.handle('open-url', (_e, url) => {
+  // Only open GitHub links, never anything else a page or log might contain.
+  if (typeof url === 'string' && /^https:\/\/github\.com\//.test(url)) shell.openExternal(url);
+});
+
+// ---------- window ----------
+function createWindow() {
+  win = new BrowserWindow({
+    width: 440,
+    height: 720,
+    minWidth: 380,
+    title: 'Co-op Lobby',
+    backgroundColor: '#15171c',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  win.loadFile(path.join(__dirname, 'index.html'));
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+
+app.whenReady().then(() => {
+  settings = loadSettings();
+  createWindow();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+
+app.on('window-all-closed', () => {
+  stopRun();
+  if (process.platform !== 'darwin') app.quit();
+});

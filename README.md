@@ -12,6 +12,7 @@ Milestone 1: the ready-up script.
 
 - [`scripts/ready-up.sh`](scripts/ready-up.sh): claim a `co-op` issue, run Claude Code headless on a new branch, open a PR.
 - [`docs/READY_UP.md`](docs/READY_UP.md): setup and usage for the script.
+- [`desktop`](desktop): the same lobby for Windows and Linux (Electron).
 - [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md): phases, milestone 1 in detail, and the data model for the live lobby.
 
 ## Quick start

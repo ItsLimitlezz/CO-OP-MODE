@@ -1,0 +1,37 @@
+# Co-op Lobby for Windows and Linux
+
+The same lobby as the Mac app, built with Electron so it runs on Windows, Linux and macOS:
+pick a squad repo, see its open `co-op` issues, then **Ready Up** or **Dry Run**.
+
+## Why Electron
+
+Everyone in the squad already has Node.js, because Claude Code installs with npm. Electron runs
+on Node, so friends can start the app with two commands and no other compilers or toolchains.
+
+## You need
+
+- Node.js 18 or later
+- [GitHub CLI](https://cli.github.com), signed in: `gh auth login`
+- Claude Code, signed in with your own account
+- **Windows only:** [Git for Windows](https://git-scm.com/download/win). Its Git Bash runs
+  `ready-up.sh`, and Claude Code on Windows needs it too.
+
+## Run it
+
+```bash
+cd desktop
+npm install
+npm start
+```
+
+Then pick the squad repo (or type `owner/name`). Ready Up needs a clone of that repo, so press
+**Clone to ~/Co-op** or **I have a clone…**.
+
+**Dry Run** uses no Claude usage. **Ready Up** spends your own Claude usage.
+
+## Notes
+
+- On Windows, **Stop** ends the run right away, so it can't tidy up after itself. If a task is
+  left labeled `co-op:in-progress`, remove the label on GitHub.
+- `npm run check` runs a syntax check and tests for the helper code.
+- Not built into an installer yet. That's a later step (electron-builder).

@@ -7,8 +7,11 @@ script for the task you pick.
 ## Run it
 
 1. Open `app/CoopLobby/Package.swift` in Xcode 15 or later.
-2. Press Run. The lobby opens as a floating window that stays on top. Drag it anywhere and
-   resize it. A game controller icon in the menu bar can show or hide it (no Dock icon).
+2. Press Run. Two things appear (no Dock icon):
+   - **The HUD:** a small strip that floats on top of your other windows and shows the repo, your
+     stage and what Claude is doing. Drag it anywhere. Click it to open the lobby.
+   - **The lobby:** the full view (repos, tasks, Ready Up) drops down from the game controller
+     icon in the menu bar.
 3. Pick the squad repo from your GitHub repos (or type `owner/name`), and pick a task.
 4. To ready up, the app needs a clone of that repo on your Mac. Press **Clone to ~/Co-op**, or
    **I Have a Clone…** if you already have one.
@@ -26,7 +29,7 @@ Building and opening the app uses no Claude usage. You need `gh` signed in (`gh 
 
 ## The header
 
-Under the repo name is your stage (In Lobby, Ready Up, Warm-up, In Game, Victory, DNF, Dead) and a
+In the HUD and the lobby, next to the repo name, is your stage (In Lobby, Ready Up, Warm-up, In Game, Victory, DNF, Dead) and a
 live line on what Claude is doing, like "Editing Lobby.swift". The live line needs `jq`.
 
 ## What the menu bar icon means

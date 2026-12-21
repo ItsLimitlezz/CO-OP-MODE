@@ -1,47 +1,50 @@
 import AppKit
 import SwiftUI
 
-/// A small always-on-top window you can drag anywhere and resize, like a game overlay.
-final class FloatingPanel: NSPanel {
+/// The tiny always-on-top HUD. Drag it anywhere; it remembers where you left it.
+final class HUDPanel: NSPanel {
+    static let size = NSSize(width: 300, height: 56)
+
     init<Content: View>(rootView: Content) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 640),
-            styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
+            contentRect: NSRect(origin: .zero, size: Self.size),
+            styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         isFloatingPanel = true
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         hidesOnDeactivate = false
         isMovableByWindowBackground = true
         isReleasedWhenClosed = false
-        titleVisibility = .hidden
-        titlebarAppearsTransparent = true
-        standardWindowButton(.miniaturizeButton)?.isHidden = true
-        standardWindowButton(.zoomButton)?.isHidden = true
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true
-        contentMinSize = NSSize(width: 360, height: 460)
 
         let hosting = NSHostingView(rootView: rootView)
-        hosting.sizingOptions = []   // let the window size itself; the view fills it
+        hosting.sizingOptions = []
+        hosting.wantsLayer = true
+        hosting.layer?.cornerRadius = 14
+        hosting.layer?.masksToBounds = true
         contentView = hosting
 
-        setFrameAutosaveName("CoopLobbyPanel")
-        if frame.width < 360 || !setFrameUsingName("CoopLobbyPanel") {
-            setContentSize(NSSize(width: 400, height: 640))
-            center()
+        setFrameAutosaveName("CoopLobbyHUD")
+        if !setFrameUsingName("CoopLobbyHUD") {
+            if let screen = NSScreen.main?.visibleFrame {
+                setFrameOrigin(NSPoint(x: screen.maxX - Self.size.width - 16, y: screen.maxY - Self.size.height - 16))
+            } else {
+                center()
+            }
         }
+        setContentSize(Self.size)   // always HUD-sized, whatever was saved before
     }
 
-    // Let the panel take typing (the repo field) without pulling focus from other apps.
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { true }   // nonactivating, so it never steals focus from your editor
     override var canBecomeMain: Bool { false }
 }
 
-/// The frosted background behind the lobby.
+/// The frosted background behind the HUD.
 struct FrostedBackground: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()

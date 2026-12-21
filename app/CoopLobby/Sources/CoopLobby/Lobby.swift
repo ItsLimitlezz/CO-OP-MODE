@@ -40,6 +40,13 @@ final class Lobby {
     var isCloning = false
     /// The newest thing Claude is doing during a run, e.g. "Editing Lobby.swift".
     var activity = ""
+    /// Whether the little always-on-top HUD is showing.
+    private(set) var hudVisible: Bool = UserDefaults.standard.object(forKey: "hudVisible") as? Bool ?? true
+
+    func setHUDVisible(_ on: Bool) {
+        hudVisible = on
+        UserDefaults.standard.set(on, forKey: "hudVisible")
+    }
 
     @ObservationIgnored private var process: Process?
 

@@ -56,7 +56,7 @@ backs off on its own.
 | | |
 |---|---|
 | [`scripts/ready-up.sh`](scripts/ready-up.sh) | The engine. Claims an issue, runs Claude Code, opens the PR. Works on its own in any terminal. |
-| [`app/CoopLobby`](app/CoopLobby) | **Mac app.** A floating, resizable lobby that stays on top of your editor, plus a menu bar icon. Swift and SwiftUI. |
+| [`app/CoopLobby`](app/CoopLobby) | **Mac app.** A tiny always-on-top HUD with your stage and what Claude is doing, and the full lobby in the menu bar. Swift and SwiftUI. |
 | [`desktop`](desktop) | **Windows and Linux app.** The same lobby built with Electron. Also runs on Mac. |
 | [`scoreboard`](scoreboard) | **Scoreboard page.** Paste any public repo and see its leaderboard. Static, no accounts. |
 | [`leaderboard`](leaderboard) | **Top 10 card** for your README, kept fresh by a GitHub Action. Works on private repos. |

@@ -16,7 +16,7 @@ A squad of about five friends, each on their own Claude plan, works one repo tog
 Already written: `ready-up.sh` and its README.
 
 - **Pick:** lowest-numbered open issue labeled `co-op` that's assigned to you, else unassigned. Skips anything labeled `co-op:in-progress`.
-- **Claim:** assigns you and adds `co-op:in-progress`, so two people never take the same task.
+- **Claim:** posts a claim comment, assigns you and adds `co-op:in-progress`. If two people ready up on the same issue at once, the older claim comment wins and the other backs off.
 - **Branch:** `co-op/<issue>-<short-title>-<login>` from the default branch.
 - **Run:** `claude -p --output-format json --permission-mode acceptEdits` with the issue as the prompt. Claude may read, edit and run read-only git commands, plus one test command you choose.
 - **Ship:** the script commits, pushes and opens a PR that says `Closes #N`, with Claude's summary, turns and estimated cost.

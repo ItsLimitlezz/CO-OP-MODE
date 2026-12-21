@@ -10,7 +10,9 @@ Nobody uses anyone else's Claude plan or login. Each person spends their own usa
 
 1. Picks the lowest-numbered open `co-op` issue assigned to you. If none, takes an unassigned one.
    Issues already labeled `co-op:in-progress` are skipped.
-2. Claims it: assigns you and adds `co-op:in-progress`, so squadmates don't double up.
+2. Claims it: posts a short claim comment, assigns you and adds `co-op:in-progress`. If two
+   squadmates ready up on the same issue at the same moment, the older claim comment wins and
+   the other run backs off with exit code 6, so nobody spends their plan on a duplicate.
 3. Makes a branch from the default branch: `co-op/<issue>-<short-title>-<you>`.
 4. Runs Claude Code headless (`claude -p`) with the issue as the task.
 5. Commits what Claude changed, pushes the branch, opens a PR that says `Closes #<issue>`,
@@ -28,7 +30,7 @@ hands the task back and exits with code 3. The future lobby will read that.
 ## Setup (each squad member, once)
 
 ```bash
-brew install gh jq          # jq is optional, it adds cost and turn stats to the PR
+brew install gh jq          # jq is optional, it adds Claude's summary and stats to the PR
 gh auth login               # your own GitHub account, with access to the squad repo
 npm install -g @anthropic-ai/claude-code   # or your usual Claude Code install
 claude                      # sign in once with your own Claude Pro/Max account, then quit
@@ -101,10 +103,18 @@ the scoreboard later: turns, estimated cost, success or failure.
 | 3 | Usage limit hit, you're dead until it resets |
 | 4 | Claude Code errored |
 | 5 | Claude finished but changed no files |
+| 6 | A squadmate claimed the same issue a moment earlier |
+
+## If a run was killed
+
+A normal failure or Ctrl-C cleans up after itself. If the script was killed outright, the issue can
+be left with your claim comment (it starts with a hidden `co-op-claim` marker), the
+`co-op:in-progress` label, and maybe a pushed branch. Delete those three by hand and the task is
+free again.
 
 ## Tested
 
-The happy path, dry run, usage-limit path, `--keep-branch`, dirty tree and branch collisions
-were run against a local git remote with stand-in `gh` and `claude` commands. It hasn't run
+The happy path, dry run, usage-limit path, `--keep-branch`, dirty tree, branch collisions, a lost
+claim race, a failed PR creation and running without jq were run against a local git remote with stand-in `gh` and `claude` commands. It hasn't run
 against real GitHub and Claude Code yet, so the first real run is the real test.
 Written for macOS's bash 3.2 and Linux bash 5.

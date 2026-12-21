@@ -132,7 +132,7 @@ final class Lobby {
     /// Points the picked repo at a clone you already have.
     func chooseLocalFolder() {
         guard let url = pickFile(message: "Pick your clone of \(selectedRepo)", folders: true) else { return }
-        setClone(url)
+        Task { await useClone(url) }
     }
 
     /// Clones the picked repo into ~/Co-op/<name>.
@@ -145,7 +145,7 @@ final class Lobby {
         let name = selectedRepo.split(separator: "/").last.map(String.init) ?? selectedRepo
         let target = parent.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: target.appendingPathComponent(".git").path) {
-            setClone(target)
+            await useClone(target)   // could be an older clone of another repo with the same name
             return
         }
         do {
@@ -158,6 +158,30 @@ final class Lobby {
         } catch {
             loadError = "Clone failed: \(error.localizedDescription)"
         }
+    }
+
+    /// Saves a clone only if its origin is the picked repo, so Ready Up can't hit another project.
+    private func useClone(_ url: URL) async {
+        let repo = selectedRepo
+        let origin = (try? await Shell.run(["git", "-C", url.path, "remote", "get-url", "origin"], in: home))?
+            .stdout.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard Self.remote(origin, matches: repo) else {
+            loadError = "That folder is a clone of \(origin.isEmpty ? "something else" : origin), not \(repo)."
+            return
+        }
+        loadError = nil
+        setClone(url)
+    }
+
+    /// True if a git remote URL points at owner/name (https or ssh, any case, with or without .git).
+    nonisolated static func remote(_ url: String, matches repo: String) -> Bool {
+        guard let range = url.range(of: "github\\.com[:/]+", options: [.regularExpression, .caseInsensitive]) else {
+            return false
+        }
+        var path = String(url[range.upperBound...])
+        while path.hasSuffix("/") { path.removeLast() }
+        if path.lowercased().hasSuffix(".git") { path.removeLast(4) }
+        return !repo.isEmpty && path.caseInsensitiveCompare(repo) == .orderedSame
     }
 
     private func setClone(_ url: URL) {

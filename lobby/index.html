@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; img-src https://avatars.githubusercontent.com https://github.com data:; style-src 'self'; script-src 'self'">
+  <meta name="description" content="The live Co-op Mode lobby for any public repo: open tasks, who is in game, and pull requests waiting for the raid leader.">
+  <title>Lobby · Co-op Mode</title>
+  <link rel="icon" href="../assets/icon.svg">
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <div class="nav"><div class="wrap">
+    <a class="brand" href="../"><i></i><span>CO-OP MODE</span></a>
+    <nav>
+      <a href="./" aria-current="page" data-keep-repo>Lobby</a>
+      <a href="../scoreboard/" data-keep-repo>Scoreboard</a>
+      <a href="../#install">Install</a>
+    </nav>
+  </div></div>
+
+  <main class="wrap">
+    <header class="pagehead">
+      <p class="label lime">Squad lobby</p>
+      <h1 id="title">Pick a squad repo</h1>
+      <form id="form" class="repo-form">
+        <input id="repo" aria-label="Squad repo" placeholder="owner/name or a GitHub link" autocomplete="off" spellcheck="false">
+        <button class="btn primary">Join lobby</button>
+      </form>
+      <div class="statusline small">
+        <span id="live" class="live" hidden>LIVE</span>
+        <span id="note" class="muted"></span>
+      </div>
+    </header>
+
+    <div id="content" hidden>
+      <div id="stats" class="stats"></div>
+
+      <div class="board">
+        <section class="col"><header><span class="stage free">Free</span><span id="freeCount" class="count">0</span></header><div id="free" class="list"></div></section>
+        <section class="col"><header><span class="stage">Claimed</span><span id="claimedCount" class="count">0</span></header><div id="claimed" class="list"></div></section>
+        <section class="col"><header><span class="stage ingame">In game</span><span id="inGameCount" class="count">0</span></header><div id="inGame" class="list"></div></section>
+        <section class="col"><header><span class="stage review">In review</span><span id="reviewCount" class="count">0</span></header><div id="review" class="list"></div></section>
+      </div>
+
+      <div class="split">
+        <section class="panel">
+          <div class="section-head"><h2 class="label">Squad</h2><a id="scoreLink" class="small" href="../scoreboard/" data-keep-repo>Full scoreboard →</a></div>
+          <ul id="squad" class="rows"></ul>
+        </section>
+        <section class="panel">
+          <div class="section-head"><h2 class="label">Latest victories</h2></div>
+          <ul id="wins" class="rows"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot"><div class="wrap">
+    <span>The lobby reads straight from GitHub: issues with the <code>co-op</code> label and their pull requests. No sign-in, public repos only.</span>
+    <a href="https://github.com/ItsLimitlezz/CO-OP-MODE">GitHub</a>
+  </div></footer>
+
+  <script src="../scoreboard/score.js"></script>
+  <script src="../assets/gh.js"></script>
+  <script src="../assets/demo.js"></script>
+  <script src="board.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

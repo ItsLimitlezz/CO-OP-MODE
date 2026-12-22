@@ -5,46 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; img-src https://avatars.githubusercontent.com https://github.com data:; style-src 'self'; script-src 'self'">
-  <title>Co-op Mode Scoreboard</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="description" content="The Co-op Mode scoreboard for any public repo. Merged co-op pull requests are kills.">
+  <title>Scoreboard · Co-op Mode</title>
+  <link rel="icon" href="../assets/icon.svg">
+  <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body>
-  <main>
-    <header>
-      <h1>🎮 Co-op Mode <span>Scoreboard</span></h1>
-      <p class="muted">Merged co-op pull requests are kills. Any public repo, no sign-in.</p>
-      <form id="form">
-        <input id="repo" placeholder="owner/name or a GitHub link" autocomplete="off" spellcheck="false">
-        <button>Load</button>
+  <div class="nav"><div class="wrap">
+    <a class="brand" href="../"><i></i><span>CO-OP MODE</span></a>
+    <nav>
+      <a href="../lobby/" data-keep-repo>Lobby</a>
+      <a href="./" aria-current="page" data-keep-repo>Scoreboard</a>
+      <a href="../#install">Install</a>
+    </nav>
+  </div></div>
+
+  <main class="wrap">
+    <header class="pagehead">
+      <p class="label lime">Scoreboard</p>
+      <h1 id="title">Pick a squad repo</h1>
+      <form id="form" class="repo-form">
+        <input id="repo" aria-label="Squad repo" placeholder="owner/name or a GitHub link" autocomplete="off" spellcheck="false">
+        <button class="btn primary">Load</button>
       </form>
-      <div id="note" class="muted small"></div>
+      <div class="statusline small"><span id="note" class="muted"></span></div>
     </header>
 
     <section id="mvp" class="mvp" hidden></section>
 
-    <section id="boardWrap" hidden>
-      <div id="totals" class="totals"></div>
-      <table>
-        <thead>
-          <tr><th>#</th><th>Player</th><th title="Merged co-op PRs">Kills</th><th title="Open co-op PRs">In game</th><th title="Closed without merging">Thrown</th><th title="Kills out of finished PRs">Accuracy</th></tr>
-        </thead>
-        <tbody id="board"></tbody>
-      </table>
-      <div id="dq" class="muted small" hidden></div>
-    </section>
+    <div id="boardWrap" hidden>
+      <div id="totals" class="stats"></div>
+      <section class="panel scroll">
+        <table class="table">
+          <thead>
+            <tr><th>#</th><th>Player</th><th class="n" title="Merged co-op PRs">Kills</th><th class="n" title="Open co-op PRs">In game</th><th class="n opt" title="Closed without merging">Thrown</th><th class="n opt" title="Kills out of finished PRs">Accuracy</th></tr>
+          </thead>
+          <tbody id="board"></tbody>
+        </table>
+      </section>
+      <p id="dq" class="muted small" hidden></p>
+    </div>
 
-    <section id="feedWrap" hidden>
-      <h2>Kill feed</h2>
-      <ul id="feed"></ul>
+    <section id="feedWrap" class="panel" hidden>
+      <div class="section-head"><h2 class="label">Kill feed</h2></div>
+      <ul id="feed" class="rows"></ul>
     </section>
-
-    <footer class="muted small">
-      Kills only count pull requests a maintainer merged, so they can't be faked. Repo owners can
-      disqualify a player by listing them in <code>.co-op/banned</code>. Token stats will come back
-      once they can be verified.
-    </footer>
   </main>
+
+  <footer class="foot"><div class="wrap">
+    <span>Kills only count pull requests a maintainer merged, so they can't be faked. Repo owners can disqualify a player by listing them in <code>.co-op/banned</code>.</span>
+    <a href="https://github.com/ItsLimitlezz/CO-OP-MODE">GitHub</a>
+  </div></footer>
+
   <script src="score.js"></script>
+  <script src="../assets/gh.js"></script>
+  <script src="../assets/demo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

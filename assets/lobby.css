@@ -1,0 +1,112 @@
+.cm-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+  margin-bottom: var(--space-4);
+}
+
+.cm-col {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.cm-col__title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: var(--space-4) var(--space-6);
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+.cm-col__title h2 {
+  margin: 0;
+  font: 600 22px/28px var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.cm-col__title span {
+  font: 600 22px/28px var(--font-display);
+}
+
+.cm-col--free .cm-col__title {
+  background: var(--cyan);
+  color: var(--on-accent);
+}
+
+.cm-col--game .cm-col__title {
+  background: var(--magenta);
+  color: var(--on-magenta);
+}
+
+.cm-col__list {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  min-height: 96px;
+  align-content: start;
+}
+
+.cm-col__list .cm-none {
+  color: var(--ink-muted);
+  padding: var(--space-2);
+}
+
+.cm-task {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink-body);
+  text-decoration: none;
+}
+
+.cm-task:hover {
+  background: var(--line);
+}
+
+.cm-task__title {
+  color: var(--ink);
+  font: 500 15px/22px var(--font-text);
+  overflow-wrap: anywhere;
+}
+
+.cm-task__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font: 400 13px/18px var(--font-text);
+}
+
+.cm-task__who {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cm-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .cm-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .cm-board {
+    grid-template-columns: 1fr;
+  }
+  .cm-split {
+    grid-template-columns: 1fr;
+  }
+}

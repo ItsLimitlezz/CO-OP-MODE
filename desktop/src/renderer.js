@@ -35,11 +35,11 @@ function isReady() {
 // Game-style stage under the repo name: In Lobby, Ready Up, Warm-up, In Game, Victory, DNF, Dead.
 function stageOf() {
   switch (run.kind) {
-    case 'running': return run.dryRun ? ['warmUp', 'WARM-UP'] : ['inGame', 'IN GAME'];
-    case 'pr': return ['victory', 'VICTORY'];
-    case 'dead': return ['dead', 'DEAD'];
+    case 'running': return run.dryRun ? ['warmUp', 'Warm-up'] : ['inGame', 'In game'];
+    case 'pr': return ['victory', 'Victory'];
+    case 'dead': return ['dead', 'Dead'];
     case 'failed': case 'stopped': case 'lostRace': case 'nothing': return ['dnf', 'DNF'];
-    default: return isReady() ? ['readyUp', 'READY UP'] : ['lobby', 'IN LOBBY'];
+    default: return isReady() ? ['readyUp', 'Ready up'] : ['lobby', 'In lobby'];
   }
 }
 

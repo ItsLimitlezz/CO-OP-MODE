@@ -47,7 +47,7 @@ private repos too, with no server and no sign-ups.
 - uses: ItsLimitlezz/CO-OP-MODE@main
   with:
     top: 10                       # rows on the card
-    title: CO-OP LEADERBOARD      # card title
+    title: Co-op leaderboard      # card title
     path: .co-op/leaderboard.svg  # where the card is written
 ```
 

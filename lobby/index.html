@@ -4,60 +4,53 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; img-src https://avatars.githubusercontent.com https://github.com data:; style-src 'self'; script-src 'self'">
+        content="default-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; img-src 'self' https://avatars.githubusercontent.com https://github.com data:; style-src 'self'; script-src 'self'">
   <meta name="description" content="The live Co-op Mode lobby for any public repo: open tasks, who is in game, and pull requests waiting for the raid leader.">
   <title>Lobby · Co-op Mode</title>
-  <link rel="icon" href="../assets/icon.svg">
+  <link rel="icon" href="../assets/lz/logos/limitlezz-disc-cyan.svg">
+  <link rel="stylesheet" href="../assets/lz/tokens.css">
+  <link rel="stylesheet" href="../assets/lz/bundle.css">
   <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/lobby.css">
 </head>
-<body>
-  <div class="nav"><div class="wrap">
-    <a class="brand" href="../"><i></i><span>CO-OP MODE</span></a>
-    <nav>
+<body class="lz-root">
+  <div class="cm-nav"><div class="cm-wrap">
+    <a class="cm-brand" href="../"><img src="../assets/lz/logos/limitlezz-mark-cyan.svg" alt=""><span>Co-op Mode</span></a>
+    <nav class="cm-links">
       <a href="./" aria-current="page" data-keep-repo>Lobby</a>
       <a href="../scoreboard/" data-keep-repo>Scoreboard</a>
       <a href="../#install">Install</a>
     </nav>
+    <a class="lz-btn lz-btn--secondary" href="https://github.com/ItsLimitlezz/CO-OP-MODE">GitHub</a>
   </div></div>
 
-  <main class="wrap">
-    <header class="pagehead">
-      <p class="label lime">Squad lobby</p>
-      <h1 id="title">Pick a squad repo</h1>
-      <form id="form" class="repo-form">
+  <main class="cm-main cm-wrap">
+    <header class="cm-head">
+      <p class="lz-eyebrow">Squad lobby</p>
+      <h1 id="title" class="lz-title lz-title--lg">Pick a squad repo.</h1>
+      <form id="form" class="cm-form">
         <input id="repo" aria-label="Squad repo" placeholder="owner/name or a GitHub link" autocomplete="off" spellcheck="false">
-        <button class="btn primary">Join lobby</button>
+        <button class="lz-btn lz-btn--primary lz-btn--lg">Join lobby</button>
       </form>
-      <div class="statusline small">
-        <span id="live" class="live" hidden>LIVE</span>
-        <span id="note" class="muted"></span>
-      </div>
+      <div class="cm-statusline"><span id="live" class="lz-live" hidden>Live</span><span id="note" class="cm-muted"></span></div>
     </header>
 
     <div id="content" hidden>
-      <div id="stats" class="stats"></div>
-
-      <div class="board">
-        <section class="col"><header><span class="stage free">Free</span><span id="freeCount" class="count">0</span></header><div id="free" class="list"></div></section>
-        <section class="col"><header><span class="stage">Claimed</span><span id="claimedCount" class="count">0</span></header><div id="claimed" class="list"></div></section>
-        <section class="col"><header><span class="stage ingame">In game</span><span id="inGameCount" class="count">0</span></header><div id="inGame" class="list"></div></section>
-        <section class="col"><header><span class="stage review">In review</span><span id="reviewCount" class="count">0</span></header><div id="review" class="list"></div></section>
+      <div id="stats" class="cm-tiles"></div>
+      <div class="cm-board">
+        <section class="cm-col cm-col--free"><header class="cm-col__title"><h2>Free</h2><span id="freeCount">0</span></header><div id="free" class="cm-col__list"></div></section>
+        <section class="cm-col"><header class="cm-col__title"><h2>Claimed</h2><span id="claimedCount">0</span></header><div id="claimed" class="cm-col__list"></div></section>
+        <section class="cm-col cm-col--game"><header class="cm-col__title"><h2>In game</h2><span id="inGameCount">0</span></header><div id="inGame" class="cm-col__list"></div></section>
+        <section class="cm-col"><header class="cm-col__title"><h2>In review</h2><span id="reviewCount">0</span></header><div id="review" class="cm-col__list"></div></section>
       </div>
-
-      <div class="split">
-        <section class="panel">
-          <div class="section-head"><h2 class="label">Squad</h2><a id="scoreLink" class="small" href="../scoreboard/" data-keep-repo>Full scoreboard →</a></div>
-          <ul id="squad" class="rows"></ul>
-        </section>
-        <section class="panel">
-          <div class="section-head"><h2 class="label">Latest victories</h2></div>
-          <ul id="wins" class="rows"></ul>
-        </section>
+      <div class="cm-split">
+        <section class="cm-card"><div class="cm-card__head"><h2>Squad</h2><a id="scoreLink" href="../scoreboard/" data-keep-repo>Full scoreboard</a></div><ul id="squad" class="cm-rows"></ul></section>
+        <section class="cm-card"><div class="cm-card__head"><h2>Latest victories</h2></div><ul id="wins" class="cm-rows"></ul></section>
       </div>
     </div>
   </main>
 
-  <footer class="foot"><div class="wrap">
+  <footer class="cm-foot"><div class="cm-wrap">
     <span>The lobby reads straight from GitHub: issues with the <code>co-op</code> label and their pull requests. No sign-in, public repos only.</span>
     <a href="https://github.com/ItsLimitlezz/CO-OP-MODE">GitHub</a>
   </div></footer>

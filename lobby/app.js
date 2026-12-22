@@ -6,16 +6,16 @@ const REFRESH_MS = 180000;
 
 function note(text, isError) {
   $('note').textContent = text;
-  $('note').className = isError ? 'error' : 'muted';
+  $('note').className = isError ? 'cm-error' : 'cm-muted';
 }
 
 function taskCard(c) {
   const whoNode = c.who
-    ? el('span', { className: 'who' }, avatar(c.who, 16), c.who.login)
-    : el('span', { className: 'who', textContent: 'open to anyone' });
-  return el('a', { className: 'task ' + c.kind, href: c.url, target: '_blank', rel: 'noopener' },
-    el('div', { className: 'title', textContent: c.title }),
-    el('div', { className: 'meta' },
+    ? el('span', { className: 'cm-task__who' }, avatar(c.who, 16), c.who.login)
+    : el('span', { className: 'cm-task__who', textContent: 'open to anyone' });
+  return el('a', { className: 'cm-task', href: c.url, target: '_blank', rel: 'noopener' },
+    el('div', { className: 'cm-task__title', textContent: c.title }),
+    el('div', { className: 'cm-task__meta' },
       el('span', { textContent: '#' + c.number }),
       c.draft ? el('span', { textContent: 'draft' }) : null,
       whoNode
@@ -26,7 +26,7 @@ function taskCard(c) {
 function fillColumn(id, cards, emptyText) {
   const container = $(id);
   if (cards.length === 0) {
-    container.replaceChildren(el('div', { className: 'none', textContent: emptyText }));
+    container.replaceChildren(el('div', { className: 'cm-none', textContent: emptyText }));
   } else {
     container.replaceChildren(...cards.map(taskCard));
   }
@@ -34,22 +34,22 @@ function fillColumn(id, cards, emptyText) {
 }
 
 const STAGES = {
-  ingame: ['ingame', 'In game'],
-  review: ['review', 'In review'],
-  claimed: ['ready', 'Ready up'],
-  lobby: ['', 'In lobby']
+  ingame: ['lz-status lz-status--live', 'In game'],
+  review: ['lz-status lz-status--soon', 'In review'],
+  claimed: ['lz-status lz-status--ok', 'Ready up'],
+  lobby: ['lz-status', 'In lobby']
 };
 
 function render(repo, board) {
   const { counts, free, claimed, inGame, review, squad, wins } = board;
   const parts = (repo === CoopDemo.repo ? CoopDemo.name : repo).split('/');
-  $('title').replaceChildren(parts[0] + '/', el('span', { textContent: parts[1] }));
+  $('title').replaceChildren(el('span', { className: 'is-muted', textContent: parts[0] + '/' }), parts[1]);
   $('stats').replaceChildren(
-    el('div', { className: 'stat' }, el('span', { className: 'label', textContent: 'Free tasks' }), el('b', { textContent: String(counts.free) })),
-    el('div', { className: 'stat' }, el('span', { className: 'label', textContent: 'In game' }), el('b', { textContent: String(counts.inGame) })),
-    el('div', { className: 'stat' }, el('span', { className: 'label', textContent: 'In review' }), el('b', { textContent: String(counts.review) })),
-    el('div', { className: 'stat hot' }, el('span', { className: 'label', textContent: 'Kills' }), el('b', { textContent: String(counts.kills) })),
-    el('div', { className: 'stat' }, el('span', { className: 'label', textContent: 'Players' }), el('b', { textContent: String(counts.players) }))
+    el('div', { className: 'cm-tile' }, el('b', { textContent: String(counts.free) }), el('span', { textContent: 'Free tasks' })),
+    el('div', { className: 'cm-tile' }, el('b', { textContent: String(counts.inGame) }), el('span', { textContent: 'In game' })),
+    el('div', { className: 'cm-tile' }, el('b', { textContent: String(counts.review) }), el('span', { textContent: 'In review' })),
+    el('div', { className: 'cm-tile' }, el('b', { textContent: String(counts.kills) }), el('span', { textContent: 'Kills' })),
+    el('div', { className: 'cm-tile' }, el('b', { textContent: String(counts.players) }), el('span', { textContent: 'Players' }))
   );
   fillColumn('free', free, 'No free tasks. Ask the raid leader for more.');
   fillColumn('claimed', claimed, 'Nobody is holding a task.');
@@ -58,24 +58,24 @@ function render(repo, board) {
 
   const squadEl = $('squad');
   if (squad.length === 0) {
-    squadEl.replaceChildren(el('li', { className: 'none', textContent: 'No players yet. Ready up to join the squad.' }));
+    squadEl.replaceChildren(el('li', { className: 'cm-none', textContent: 'No players yet. Ready up to join the squad.' }));
   } else {
     squadEl.replaceChildren(...squad.map((p) => el('li', {},
       avatar(p, 24),
-      el('a', { className: 'grow', href: 'https://github.com/' + p.login, target: '_blank', rel: 'noopener', textContent: p.login }),
-      p.task ? el('span', { className: 'num', textContent: '#' + p.task.number }) : null,
-      el('span', { className: 'num', textContent: p.kills + (p.kills === 1 ? ' kill' : ' kills') }),
-      el('span', { className: ('stage ' + STAGES[p.stage][0]).trim(), textContent: STAGES[p.stage][1] })
+      el('a', { className: 'cm-grow', href: 'https://github.com/' + p.login, target: '_blank', rel: 'noopener', textContent: p.login }),
+      p.task ? el('span', { className: 'cm-num', textContent: '#' + p.task.number }) : null,
+      el('span', { className: 'cm-num', textContent: p.kills + (p.kills === 1 ? ' kill' : ' kills') }),
+      el('span', { className: STAGES[p.stage][0], textContent: STAGES[p.stage][1] })
     )));
   }
 
   const winsEl = $('wins');
   if (wins.length === 0) {
-    winsEl.replaceChildren(el('li', { className: 'none', textContent: 'No victories yet.' }));
+    winsEl.replaceChildren(el('li', { className: 'cm-none', textContent: 'No victories yet.' }));
   } else {
     winsEl.replaceChildren(...wins.map((w) => el('li', {},
       avatar(w.who, 24),
-      el('a', { className: 'grow', href: w.url, target: '_blank', rel: 'noopener', textContent: w.title }),
+      el('a', { className: 'cm-grow', href: w.url, target: '_blank', rel: 'noopener', textContent: w.title }),
       el('time', { textContent: ago(w.at) })
     )));
   }

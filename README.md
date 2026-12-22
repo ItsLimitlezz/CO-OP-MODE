@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎮 Co-op Mode
+# Co-op Mode
 
 **Squad up. Ready up. Ship.**
 

@@ -251,7 +251,7 @@ function createWindow() {
     height: 720,
     minWidth: 380,
     title: 'Co-op Lobby',
-    backgroundColor: '#15171c',
+    backgroundColor: '#0b0c0e',
     autoHideMenuBar: true,
     alwaysOnTop: true, // floats over your editor like a game overlay
     webPreferences: {

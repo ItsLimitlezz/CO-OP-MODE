@@ -13,7 +13,7 @@ inputs:
     default: '10'
   title:
     description: Title on the card.
-    default: CO-OP LEADERBOARD
+    default: Co-op leaderboard
   token:
     description: Token used to read pull requests and push the card.
     default: ${{ github.token }}

@@ -27,6 +27,7 @@ function saveSettings(settings) {
 let settings;
 let win;
 let run = null; // the ready-up process while it runs
+let runInfo = null; // stop state for that run
 
 // ---------- running tools ----------
 function toolEnv() {
@@ -175,6 +176,11 @@ ipcMain.handle('ready-up', async (_e, issue, dryRun) => {
     windowsHide: true,
   });
   run = child;
+  // What Stop needs to know about this run. `closed` resolves once the run is fully over.
+  const info = { stopped: false, hardKilled: false };
+  runInfo = info;
+  let finish;
+  info.closed = new Promise((resolve) => { finish = resolve; });
 
   const onData = (chunk) => {
     const text = core.stripColors(chunk.toString());
@@ -184,26 +190,54 @@ ipcMain.handle('ready-up', async (_e, issue, dryRun) => {
   child.stdout.on('data', onData);
   child.stderr.on('data', onData);
   child.on('error', (err) => onData(`\n${err.message}\n`));
-  child.on('close', (code, signal) => {
+  child.on('close', async (code, signal) => {
+    // A hard kill skips ready-up.sh's own cleanup, so give the task back here.
+    let released;
+    if (info.hardKilled && !dryRun) {
+      onData(`\n[co-op] Giving #${n} back to the squad...\n`);
+      released = await releaseTask(bash, script, dir, n, onData);
+    }
     run = null;
-    const result = core.runResult({ code, signal, dryRun: !!dryRun, output, issue: n });
+    runInfo = null;
+    const result = core.runResult({ code, signal, dryRun: !!dryRun, output, issue: n, stopped: info.stopped, released });
     if (!win.isDestroyed()) win.webContents.send('run-done', result);
+    finish();
   });
   return true;
 });
 
+/** Runs `ready-up.sh --release <issue>`. Resolves true if the task was given back. */
+function releaseTask(bash, script, dir, issue, onData) {
+  return new Promise((resolve) => {
+    const child = spawn(bash, [core.toBashPath(script), '--release', String(issue)], {
+      cwd: dir, env: toolEnv(), windowsHide: true,
+    });
+    const timer = setTimeout(() => { child.kill(); resolve(false); }, 60000);
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    child.on('error', () => { clearTimeout(timer); resolve(false); });
+    child.on('close', (code) => { clearTimeout(timer); resolve(code === 0); });
+  });
+}
+
+/** Stops the current run. Returns false if there is none, else a promise for when it is over. */
 function stopRun() {
-  if (!run) return false;
+  if (!run || !runInfo) return false;
+  const info = runInfo;
+  if (info.stopped) return info.closed;
+  info.stopped = true;
   if (process.platform === 'win32') {
-    // Windows has no Ctrl-C for a background process, so end the whole tree.
+    // Windows has no Ctrl-C for a background process, so end the whole tree. That kills bash
+    // before its cleanup can run, so the close handler gives the task back with --release.
+    info.hardKilled = true;
     spawn('taskkill', ['/pid', String(run.pid), '/T', '/F'], { windowsHide: true });
   } else {
     try { process.kill(-run.pid, 'SIGINT'); } catch { run.kill('SIGINT'); }
   }
-  return true;
+  return info.closed;
 }
 
-ipcMain.handle('stop', () => stopRun());
+ipcMain.handle('stop', () => !!stopRun());
 
 ipcMain.handle('open-url', (_e, url) => {
   // Only open GitHub links, never anything else a page or log might contain.
@@ -238,7 +272,8 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('window-all-closed', () => {
-  stopRun();
+app.on('window-all-closed', async () => {
+  // Wait for a stopped run to hand its task back before quitting.
+  await stopRun();
   if (process.platform !== 'darwin') app.quit();
 });

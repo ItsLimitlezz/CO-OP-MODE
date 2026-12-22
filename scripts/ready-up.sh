@@ -12,6 +12,7 @@
 #   ./ready-up.sh              pick the next task and go
 #   ./ready-up.sh --dry-run    show which task you'd get, change nothing
 #   ./ready-up.sh --issue 12   take a specific issue
+#   ./ready-up.sh --release 12 give a task back after a run of yours was killed
 #   ./ready-up.sh --help
 
 set -euo pipefail
@@ -25,6 +26,7 @@ DEFAULT_PERMISSION_MODE="acceptEdits"
 DEFAULT_ALLOWED_TOOLS="Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(ls:*)"
 
 ISSUE=""
+RELEASE=""
 DRY_RUN=0
 DRAFT=0
 BASE=""
@@ -42,6 +44,8 @@ Options:
   --draft          Open the pull request as a draft.
   --base BRANCH    Branch to start from and target (default: repo's default branch).
   --keep-branch    If the run fails, keep the local branch for a look.
+  --release N      Give issue N back after a run of yours was killed: removes your claim
+                   and, if you're still on its co-op/N-... branch, throws that branch away.
   -h, --help       Show this help.
   --version        Show the version.
 
@@ -68,6 +72,7 @@ while [[ $# -gt 0 ]]; do
     --draft)       DRAFT=1; shift ;;
     --base)        [[ $# -ge 2 ]] || die "--base needs a branch"; BASE="$2"; shift 2 ;;
     --keep-branch) KEEP_BRANCH_ON_FAIL=1; shift ;;
+    --release)     [[ $# -ge 2 ]] || die "--release needs an issue number"; RELEASE="$2"; shift 2 ;;
     -h|--help)     usage; exit 0 ;;
     --version)     echo "$VERSION"; exit 0 ;;
     *)             die "Unknown option: $1 (try --help)" ;;
@@ -76,6 +81,9 @@ done
 
 if [[ -n "$ISSUE" && ! "$ISSUE" =~ ^[0-9]+$ ]]; then
   die "--issue must be a number, got: $ISSUE"
+fi
+if [[ -n "$RELEASE" && ! "$RELEASE" =~ ^[0-9]+$ ]]; then
+  die "--release must be an issue number, got: $RELEASE"
 fi
 
 # ---------- preflight ----------
@@ -122,6 +130,71 @@ gh auth status >/dev/null 2>&1 || die "gh isn't signed in. Run: gh auth login"
 REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" || die "Couldn't find this repo on GitHub."
 ME="$(gh api user --jq .login)" || die "Couldn't read your GitHub login."
 [[ -n "$BASE" ]] || BASE="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)"
+
+CLAIM_MARKER="<!-- co-op-claim -->"
+
+# Prints one "comment-id login" line for every claim comment on an issue.
+list_claims() {
+  local issue="$1" page chunk count
+  for page in 1 2 3 4 5 6 7 8 9 10; do
+    chunk="$(gh api "repos/$REPO/issues/$issue/comments?per_page=100&page=$page" \
+      --jq '"COUNT \(length)", (.[] | select(.body | startswith("'"$CLAIM_MARKER"'")) | "\(.id) \(.user.login)")')" || return 1
+    count="$(printf '%s\n' "$chunk" | sed -n 's/^COUNT //p')"
+    printf '%s\n' "$chunk" | grep -v '^COUNT ' || true
+    [[ "${count:-0}" -lt 100 ]] && break
+  done
+  return 0
+}
+
+# ---------- --release: give a task back after a killed run ----------
+# A run that was killed outright (Stop on Windows, a crash, a power cut) never reaches its
+# cleanup, so the claim comment, the claim label and the assignment stay and block the task.
+if [[ -n "$RELEASE" ]]; then
+  log "Releasing #$RELEASE in $REPO (you: $ME)"
+  claims="$(list_claims "$RELEASE")" || die "Couldn't read the comments on #$RELEASE."
+  mine=0; others=0
+  while read -r claim_id claim_login; do
+    [[ -n "$claim_id" ]] || continue
+    if [[ "$claim_login" == "$ME" ]]; then
+      if gh api -X DELETE "repos/$REPO/issues/comments/$claim_id" >/dev/null 2>&1; then
+        mine=$((mine + 1))
+      else
+        warn "Couldn't delete your claim comment $claim_id on #$RELEASE."
+      fi
+    else
+      others=$((others + 1))
+    fi
+  done <<< "$claims"
+
+  edit_args=()
+  if [[ $others -eq 0 ]]; then
+    edit_args+=(--remove-label "$CLAIM_LABEL")
+  else
+    log "A squadmate still has a claim on #$RELEASE, so the '$CLAIM_LABEL' label stays."
+  fi
+  if [[ $mine -gt 0 ]]; then
+    edit_args+=(--remove-assignee "@me")
+    log "Removed your claim and unassigned you. If the raid leader gave you #$RELEASE, ask them to assign it again."
+  else
+    log "You had no claim on #$RELEASE."
+  fi
+  if [[ ${#edit_args[@]} -gt 0 ]]; then
+    gh issue edit "$RELEASE" --repo "$REPO" "${edit_args[@]}" >/dev/null 2>&1 || true
+  fi
+
+  # Only a killed run's own branch is thrown away. On any other branch no file is touched.
+  current="$(git symbolic-ref --quiet --short HEAD || true)"
+  if [[ "$current" == "co-op/$RELEASE-"* ]]; then
+    git reset --hard -q >/dev/null 2>&1 || true
+    git clean -fdq >/dev/null 2>&1 || true
+    git checkout -q "$BASE" >/dev/null 2>&1 || git checkout -q --detach "origin/$BASE" >/dev/null 2>&1 \
+      || die "Couldn't leave $current. Check out $BASE yourself, then delete $current."
+    git branch -D "$current" >/dev/null 2>&1 || true
+    log "Threw away the half-done branch $current."
+  fi
+  log "#$RELEASE is released."
+  exit 0
+fi
 
 if [[ -n "$(git status --porcelain)" ]]; then
   die "You have uncommitted changes. Commit or stash them first, so your work and Claude's don't mix."
@@ -190,7 +263,6 @@ RUN_DIR="${HOME}/.co-op/runs"
 mkdir -p "$RUN_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_LOG="$RUN_DIR/${REPO//\//_}-${ISSUE}-${STAMP}.json"
-CLAIM_MARKER="<!-- co-op-claim -->"
 CLAIM_COMMENT_ID=""
 LOST_RACE=0
 PUSHED=0
@@ -260,14 +332,7 @@ CLAIM_COMMENT_ID="${CLAIM_URL##*issuecomment-}"
 gh issue edit "$ISSUE" --repo "$REPO" --add-assignee "@me" --add-label "$CLAIM_LABEL" >/dev/null
 
 sleep "${COOP_CLAIM_WAIT:-3}"   # give a squadmate's claim that is in flight time to land
-claims=""
-for page in 1 2 3 4 5 6 7 8 9 10; do
-  chunk="$(gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100&page=$page" \
-    --jq '"COUNT \(length)", (.[] | select(.body | startswith("'"$CLAIM_MARKER"'")) | "\(.id) \(.user.login)")')"
-  count="$(printf '%s\n' "$chunk" | sed -n 's/^COUNT //p')"
-  claims+="$(printf '%s\n' "$chunk" | grep -v '^COUNT ' || true)"$'\n'
-  [[ "${count:-0}" -lt 100 ]] && break
-done
+claims="$(list_claims "$ISSUE")"
 # Compare comment IDs, not logins: the same person can ready up twice from two clones.
 WINNER_LINE="$(printf '%s' "$claims" | sed '/^$/d' | sort -n | head -1)"
 WINNER_ID="${WINNER_LINE%% *}"

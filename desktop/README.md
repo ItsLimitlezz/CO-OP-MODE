@@ -37,7 +37,8 @@ claimed. If someone takes the task you picked, the header tells you.
 
 ## Notes
 
-- On Windows, **Stop** ends the run right away, so it can't tidy up after itself. If a task is
-  left labeled `co-op:in-progress`, remove the label on GitHub.
+- On Windows, **Stop** ends the run right away, so the script can't tidy up after itself. The app
+  then gives the task back for you with `ready-up.sh --release`. If that fails, the status line
+  shows the command to run yourself.
 - `npm run check` runs a syntax check and tests for the helper code.
 - Not built into an installer yet. That's a later step (electron-builder).

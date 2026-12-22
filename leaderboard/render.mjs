@@ -12,7 +12,7 @@ const repo = process.env.COOP_REPO || process.env.GITHUB_REPOSITORY;
 const token = process.env.GITHUB_TOKEN || '';
 const out = process.env.COOP_OUTPUT || '.co-op/leaderboard.svg';
 const top = Number(process.env.COOP_TOP || 10);
-const title = process.env.COOP_TITLE || 'CO-OP LEADERBOARD';
+const title = process.env.COOP_TITLE || 'Co-op leaderboard';
 const api = process.env.GITHUB_API_URL || 'https://api.github.com';
 
 if (!repo) {

@@ -5,47 +5,46 @@ const $ = (id) => document.getElementById(id);
 
 function note(text, isError = false) {
   $('note').textContent = text;
-  $('note').className = isError ? 'error' : 'muted';
+  $('note').className = isError ? 'cm-error' : 'cm-muted';
 }
 
-function tile(label, n, hot) {
-  return el('div', { className: hot ? 'stat hot' : 'stat' }, el('span', { className: 'label', textContent: label }), el('b', { textContent: String(n) }));
+function tile(label, n) {
+  return el('div', { className: 'cm-tile' }, el('b', { textContent: String(n) }), el('span', { textContent: label }));
 }
 
 function render(repo, board) {
   const { ranked, mvp, feed, totals, disqualified } = board;
 
   const name = repo === CoopDemo.repo ? CoopDemo.name : repo;
-  $('title').replaceChildren(name.split('/')[0] + '/', el('span', { textContent: name.split('/')[1] }));
+  $('title').replaceChildren(el('span', { className: 'is-muted', textContent: name.split('/')[0] + '/' }), name.split('/')[1]);
   const faces = new Map([...ranked, ...disqualified].map((p) => [p.login, p.avatar]));
 
-  $('mvp').replaceChildren();
   $('mvp').hidden = !mvp;
   if (mvp) {
-    $('mvp').append(
-      avatar(mvp, 64),
+    $('mvpBody').replaceChildren(
+      avatar(mvp, 88),
       el('div', {},
-        el('div', { className: 'label', textContent: 'MVP' }),
-        el('div', { className: 'name', textContent: mvp.login }),
-        el('div', { className: 'muted small', textContent: `${mvp.kills} kill${mvp.kills === 1 ? '' : 's'} in ${name}` })),
+        el('div', { className: 'cm-mvp__label', textContent: 'MVP' }),
+        el('div', { className: 'cm-mvp__name', textContent: mvp.login }),
+        el('div', { className: 'cm-mvp__sub', textContent: `${mvp.kills} kill${mvp.kills === 1 ? '' : 's'} in ${name}` })),
     );
   }
 
-  $('totals').replaceChildren(tile('Players', ranked.length), tile('Kills', totals.kills, true), tile('In game', totals.open), tile('Thrown', totals.closed));
+  $('totals').replaceChildren(tile('Players', ranked.length), tile('Kills', totals.kills), tile('In game', totals.open), tile('Thrown', totals.closed));
 
   const rows = ranked.map((p) => el('tr', { className: `r${p.rank}` },
-    el('td', { className: 'rank', textContent: String(p.rank) }),
-    el('td', { className: 'player' }, avatar(p, 28),
+    el('td', { className: 'cm-rank', textContent: String(p.rank) }),
+    el('td', { className: 'cm-player' }, avatar(p, 28),
       el('a', { href: `https://github.com/${p.login}`, textContent: p.login, target: '_blank', rel: 'noopener' }),
-      p === mvp ? el('span', { className: 'stage victory', textContent: 'MVP' }) : ''),
-    el('td', { className: 'kills n', textContent: String(p.kills) }),
-    el('td', { className: 'n', textContent: String(p.open) }),
-    el('td', { className: 'n opt', textContent: String(p.closed) }),
-    el('td', { className: 'n opt', textContent: p.accuracy == null ? '—' : `${Math.round(p.accuracy * 100)}%` }),
+      p === mvp ? el('span', { className: 'lz-tag', textContent: 'MVP' }) : ''),
+    el('td', { className: 'cm-kills cm-n', textContent: String(p.kills) }),
+    el('td', { className: 'cm-n', textContent: String(p.open) }),
+    el('td', { className: 'cm-n cm-opt', textContent: String(p.closed) }),
+    el('td', { className: 'cm-n cm-opt', textContent: p.accuracy == null ? '—' : `${Math.round(p.accuracy * 100)}%` }),
   ));
   $('board').replaceChildren(...rows);
   if (!rows.length) {
-    $('board').append(el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'No co-op pull requests yet. Ready up!' })));
+    $('board').append(el('tr', {}, el('td', { colSpan: 6, className: 'cm-muted', textContent: 'No co-op pull requests yet. Ready up.' })));
   }
 
   $('dq').hidden = !disqualified.length;
@@ -56,7 +55,7 @@ function render(repo, board) {
     const verb = e.kind === 'kill' ? 'got a kill' : e.kind === 'closed' ? 'threw' : 'readied up on';
     return el('li', {},
       avatar({ login: e.login, avatar: faces.get(e.login) }, 24),
-      el('span', { className: 'grow' }, el('b', { textContent: e.login }), ' ', el('span', { className: 'kind-' + e.kind, textContent: verb }), ' ', el('a', { href: e.url, target: '_blank', rel: 'noopener', textContent: '#' + e.number + ' ' + e.title })),
+      el('span', { className: 'cm-grow' }, el('b', { textContent: e.login }), ' ', el('span', { className: e.kind === 'kill' ? 'cm-kill' : 'cm-muted', textContent: verb }), ' ', el('a', { href: e.url, target: '_blank', rel: 'noopener', textContent: '#' + e.number + ' ' + e.title })),
       el('time', { textContent: ago(e.at) }));
   });
   $('feed').replaceChildren(...items);

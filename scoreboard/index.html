@@ -4,55 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; img-src https://avatars.githubusercontent.com https://github.com data:; style-src 'self'; script-src 'self'">
+        content="default-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; img-src 'self' https://avatars.githubusercontent.com https://github.com data:; style-src 'self'; script-src 'self'">
   <meta name="description" content="The Co-op Mode scoreboard for any public repo. Merged co-op pull requests are kills.">
   <title>Scoreboard · Co-op Mode</title>
-  <link rel="icon" href="../assets/icon.svg">
+  <link rel="icon" href="../assets/lz/logos/limitlezz-disc-cyan.svg">
+  <link rel="stylesheet" href="../assets/lz/tokens.css">
+  <link rel="stylesheet" href="../assets/lz/bundle.css">
   <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/scoreboard.css">
 </head>
-<body>
-  <div class="nav"><div class="wrap">
-    <a class="brand" href="../"><i></i><span>CO-OP MODE</span></a>
-    <nav>
+<body class="lz-root">
+  <div class="cm-nav"><div class="cm-wrap">
+    <a class="cm-brand" href="../"><img src="../assets/lz/logos/limitlezz-mark-cyan.svg" alt=""><span>Co-op Mode</span></a>
+    <nav class="cm-links">
       <a href="../lobby/" data-keep-repo>Lobby</a>
       <a href="./" aria-current="page" data-keep-repo>Scoreboard</a>
       <a href="../#install">Install</a>
     </nav>
+    <a class="lz-btn lz-btn--secondary" href="https://github.com/ItsLimitlezz/CO-OP-MODE">GitHub</a>
   </div></div>
 
-  <main class="wrap">
-    <header class="pagehead">
-      <p class="label lime">Scoreboard</p>
-      <h1 id="title">Pick a squad repo</h1>
-      <form id="form" class="repo-form">
-        <input id="repo" aria-label="Squad repo" placeholder="owner/name or a GitHub link" autocomplete="off" spellcheck="false">
-        <button class="btn primary">Load</button>
-      </form>
-      <div class="statusline small"><span id="note" class="muted"></span></div>
+  <main class="cm-main cm-wrap">
+    <header class="cm-head">
+      <p class="lz-eyebrow">Scoreboard</p>
+      <h1 id="title" class="lz-title lz-title--lg">Pick a squad repo.</h1>
+      <form id="form" class="cm-form"><input id="repo" aria-label="Squad repo" placeholder="owner/name or a GitHub link" autocomplete="off" spellcheck="false"><button class="lz-btn lz-btn--primary lz-btn--lg">Load</button></form>
+      <div class="cm-statusline"><span id="note" class="cm-muted"></span></div>
     </header>
-
-    <section id="mvp" class="mvp" hidden></section>
-
-    <div id="boardWrap" hidden>
-      <div id="totals" class="stats"></div>
-      <section class="panel scroll">
-        <table class="table">
-          <thead>
-            <tr><th>#</th><th>Player</th><th class="n" title="Merged co-op PRs">Kills</th><th class="n" title="Open co-op PRs">In game</th><th class="n opt" title="Closed without merging">Thrown</th><th class="n opt" title="Kills out of finished PRs">Accuracy</th></tr>
-          </thead>
-          <tbody id="board"></tbody>
-        </table>
-      </section>
-      <p id="dq" class="muted small" hidden></p>
-    </div>
-
-    <section id="feedWrap" class="panel" hidden>
-      <div class="section-head"><h2 class="label">Kill feed</h2></div>
-      <ul id="feed" class="rows"></ul>
+    <section id="mvp" class="cm-mvp" hidden>
+      <div id="mvpBody" class="cm-mvp__body"></div>
+      <svg class="lz-ring" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="94"/><path d="M66 85 L114 85 L114 99 L80 141 L114 141 L114 155 L66 155 L66 141 L100 99 L66 99 Z"/><path d="M126 85 L174 85 L174 99 L140 141 L174 141 L174 155 L126 155 L126 141 L160 99 L126 99 Z"/></svg>
     </section>
+    <div id="boardWrap" hidden>
+      <div id="totals" class="cm-tiles"></div>
+      <section class="cm-card cm-scroll">
+        <table class="cm-table"><thead><tr><th>#</th><th>Player</th><th class="cm-n">Kills</th><th class="cm-n">In game</th><th class="cm-n cm-opt">Thrown</th><th class="cm-n cm-opt">Accuracy</th></tr></thead><tbody id="board"></tbody></table>
+      </section>
+      <p id="dq" class="cm-muted" hidden></p>
+    </div>
+    <section id="feedWrap" class="cm-card" hidden><div class="cm-card__head"><h2>Kill feed</h2></div><ul id="feed" class="cm-rows"></ul></section>
   </main>
 
-  <footer class="foot"><div class="wrap">
+  <footer class="cm-foot"><div class="cm-wrap">
     <span>Kills only count pull requests a maintainer merged, so they can't be faked. Repo owners can disqualify a player by listing them in <code>.co-op/banned</code>.</span>
     <a href="https://github.com/ItsLimitlezz/CO-OP-MODE">GitHub</a>
   </div></footer>

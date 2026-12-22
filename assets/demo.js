@@ -2,12 +2,12 @@
 (function (root) {
   'use strict';
 
-  const COLORS = { nova: '#c8ff3e', pixel: '#5cd6ff', rook: '#ffb238', juno: '#ff5a4d', byte: '#c3ccc6' };
+  const COLORS = { nova: '#39e7ff', pixel: '#ff4fcb', rook: '#f4f5f6', juno: '#39e7ff', byte: '#ff4fcb' };
   const user = (login) => ({
     login,
     avatar_url: 'data:image/svg+xml,' + encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#171d19"/>` +
-      `<text x="20" y="26" text-anchor="middle" font-family="monospace" font-weight="700" font-size="16" fill="${COLORS[login]}">${login.slice(0, 2).toUpperCase()}</text></svg>`),
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1c1f23"/>` +
+      `<text x="20" y="26" text-anchor="middle" font-family="sans-serif" font-weight="600" font-size="16" fill="${COLORS[login]}">${login.slice(0, 2).toUpperCase()}</text></svg>`),
   });
   const hoursAgo = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const link = '../#install';

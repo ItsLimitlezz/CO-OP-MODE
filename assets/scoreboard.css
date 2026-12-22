@@ -1,0 +1,139 @@
+.cm-mvp {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: var(--space-4);
+  padding: var(--space-8);
+  border-radius: var(--radius-lg);
+  background: var(--cyan);
+  color: var(--on-accent);
+}
+
+.cm-mvp__body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.cm-mvp__body img {
+  width: 88px;
+  height: 88px;
+}
+
+.cm-mvp__label {
+  font: 500 14px/20px var(--font-text);
+}
+
+.cm-mvp__name {
+  font: 600 56px/60px var(--font-display);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.cm-mvp__sub {
+  font: 500 16px/24px var(--font-text);
+}
+
+.cm-mvp .lz-ring {
+  width: 420px;
+  height: 420px;
+  position: absolute;
+  right: -150px;
+  top: -110px;
+  fill: var(--on-accent);
+  opacity: 1;
+}
+
+.cm-mvp .lz-ring circle {
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 9;
+}
+
+.cm-scroll {
+  overflow-x: auto;
+}
+
+.cm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-table th,
+.cm-table td {
+  padding: var(--space-4) var(--space-6);
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+
+.cm-table th {
+  border-top: 0;
+  color: var(--ink-muted);
+  font: 500 14px/20px var(--font-text);
+}
+
+.cm-table .cm-n {
+  text-align: right;
+}
+
+td.cm-rank {
+  width: 56px;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+td.cm-player > * {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: var(--space-3);
+}
+
+.lz-root td.cm-player a {
+  color: var(--ink);
+  font: 600 17px/24px var(--font-text);
+}
+
+td.cm-kills {
+  color: var(--cyan-text);
+  font: 600 22px/28px var(--font-display);
+}
+
+.cm-kill {
+  color: var(--magenta-text);
+  font-weight: 500;
+}
+
+#feedWrap,
+#dq {
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 640px) {
+  .cm-mvp {
+    padding: var(--space-6);
+  }
+
+  .cm-mvp__name {
+    font-size: 34px;
+    line-height: 40px;
+  }
+
+  .cm-mvp__body img {
+    width: 56px;
+  }
+
+  .cm-table .cm-opt {
+    display: none;
+  }
+
+  .cm-table th,
+  .cm-table td {
+    padding: var(--space-3);
+  }
+
+  td.cm-player .lz-tag {
+    display: none;
+  }
+}

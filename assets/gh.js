@@ -49,7 +49,7 @@
 
   function avatar(p, size) {
     const src = p.avatar && p.avatar.startsWith('data:') ? p.avatar : p.avatar ? `${p.avatar}${p.avatar.includes('?') ? '&' : '?'}s=${size * 2}` : `https://github.com/${p.login}.png?size=${size * 2}`;
-    return el('img', { className: 'avatar', src, alt: '', width: size, height: size, loading: 'lazy' });
+    return el('img', { className: 'cm-avatar', src, alt: '', width: size, height: size, loading: 'lazy' });
   }
 
   /** "just now", "5m ago", "3h ago", "2d ago", then a date. */

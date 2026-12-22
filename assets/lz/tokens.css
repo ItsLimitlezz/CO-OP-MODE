@@ -1,0 +1,62 @@
+/* LIMITLEZZ — generated from tokens.json */
+:root, [data-theme="night"] {
+  --void: #0b0c0e;
+  --surface: #141619;
+  --surface-raised: #1c1f23;
+  --line: #262a2f;
+  --line-strong: #666e77;
+  --ink: #f4f5f6;
+  --ink-body: #c2c7cc;
+  --ink-muted: #949ba3;
+  --cyan: #39e7ff;
+  --cyan-text: var(--cyan);
+  --cyan-deep: #0c2c33;
+  --on-accent: #0b0c0e;
+  --magenta: #ff00b8;
+  --on-magenta: #0b0c0e;
+  --magenta-text: #ff4fcb;
+  --success: #45c98a;
+  --warning: #e8b04a;
+  --danger: #ff7a70;
+  --focus-ring: var(--cyan);
+  --tally-program: #ff0000;
+  --tally-preview: #23d161;
+  --build-944-hub: #0f9f8a;
+  --shadow-none: none;
+  --shadow-float: 0 12px 32px 0 rgba(0, 0, 0, 0.5);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-gutter: 64px;
+  --space-section: 128px;
+  --radius-none: 0px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --font-display: "Hanken Grotesk", system-ui, sans-serif;
+  --font-heading: "Hanken Grotesk", system-ui, sans-serif;
+  --font-text: "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@font-face { font-family: "Hanken Grotesk"; src: url("fonts/HankenGrotesk-Variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+.display-hero { font-family: var(--font-display); font-size: 150px; line-height: 0.94; font-weight: 600; letter-spacing: -0.03em; }
+.display-xl { font-family: var(--font-display); font-size: 88px; line-height: 90px; font-weight: 600; letter-spacing: -0.03em; }
+.display-lg { font-family: var(--font-display); font-size: 56px; line-height: 60px; font-weight: 600; letter-spacing: -0.025em; }
+.display-md { font-family: var(--font-display); font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; }
+.statement { font-family: var(--font-display); font-size: 30px; line-height: 40px; font-weight: 500; letter-spacing: -0.015em; }
+.stat { font-family: var(--font-display); font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.heading-lg { font-family: var(--font-heading); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.heading-md { font-family: var(--font-heading); font-size: 17px; line-height: 24px; font-weight: 600; letter-spacing: -0.005em; }
+.heading-sm { font-family: var(--font-heading); font-size: 14px; line-height: 20px; font-weight: 600; }
+.body-lg { font-family: var(--font-text); font-size: 17px; line-height: 28px; font-weight: 400; }
+.body { font-family: var(--font-text); font-size: 14px; line-height: 22px; font-weight: 400; }
+.label { font-family: var(--font-text); font-size: 14px; line-height: 20px; font-weight: 500; }
+.eyebrow { font-family: var(--font-text); font-size: 14px; line-height: 20px; font-weight: 500; }
+.micro { font-family: var(--font-text); font-size: 12px; line-height: 16px; font-weight: 500; }
+.code { font-family: var(--font-mono); font-size: 13px; line-height: 20px; font-weight: 400; }

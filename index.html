@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
+  <meta name="description" content="Co-op Mode turns a coding project into a squad match. Everyone brings their own Claude, grabs a task and ships a pull request.">
+  <meta property="og:title" content="Co-op Mode: squad up, ready up, ship">
+  <meta property="og:description" content="Your friends each bring their own Claude, grab a task from the board, and Claude Code knocks it out while the raid leader merges.">
+  <title>Co-op Mode: squad up, ready up, ship</title>
+  <link rel="icon" href="assets/icon.svg">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <div class="nav"><div class="wrap">
+    <a class="brand" href="./"><i></i><span>CO-OP MODE</span></a>
+    <nav>
+      <a href="lobby/">Lobby</a>
+      <a href="scoreboard/">Scoreboard</a>
+      <a href="#install">Install</a>
+    </nav>
+  </div></div>
+
+  <header class="hero"><div class="wrap">
+    <p class="label">Multiplayer for Claude Code</p>
+    <h1>Squad up.<br>Ready up.<br><em>Ship.</em></h1>
+    <p class="lead">Co-op Mode turns a coding project into a squad match. Your friends each bring their own Claude, grab a task from the board, and Claude Code knocks it out while the raid leader merges.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Get in the game</a>
+      <a class="btn" href="https://github.com/ItsLimitlezz/CO-OP-MODE">View on GitHub</a>
+    </div>
+
+    <form class="join" action="lobby/" method="get">
+      <label class="label" for="repo">Already have a squad? Open its lobby</label>
+      <div class="repo-form">
+        <input id="repo" name="repo" placeholder="owner/name" autocomplete="off" spellcheck="false" required>
+        <button class="btn">Join lobby</button>
+      </div>
+      <p class="small muted links">No squad yet? <a href="lobby/?repo=demo">See a demo lobby</a></p>
+    </form>
+  </div></header>
+
+  <section class="block"><div class="wrap">
+    <p class="label">How a match works</p>
+    <h2>Five steps from issue to merged.</h2>
+    <div class="steps">
+      <div class="panel step"><h3>Set the board</h3><p>The raid leader breaks the project into small GitHub issues and adds the <code>co-op</code> label.</p></div>
+      <div class="panel step"><h3>Join the lobby</h3><p>Open the lobby, pick the squad repo and see every open task and who has it.</p></div>
+      <div class="panel step"><h3>Ready up</h3><p>Pick a task and press Ready Up. It's claimed for you, so nobody doubles up.</p></div>
+      <div class="panel step"><h3>In game</h3><p>Your Claude Code works the task on a fresh branch. Watch it read, edit and test, live.</p></div>
+      <div class="panel step"><h3>Victory</h3><p>The work comes back as a pull request. The raid leader merges it. That's a kill.</p></div>
+    </div>
+  </div></section>
+
+  <section class="block"><div class="wrap">
+    <p class="label">Why</p>
+    <h2>Pool the squad's power. Share nothing.</h2>
+    <p class="sub">Everyone has their own Claude plan, and most of it sits idle. Co-op Mode puts the whole squad on one project without sharing anyone's account. Each person runs work on their own machine, with their own login. Nobody borrows a plan, a token or a password.</p>
+    <div class="panel stages">
+      <div><span><span class="stage">In lobby</span></span><span class="what">You're in the repo, no task picked yet.</span></div>
+      <div><span><span class="stage ready">Ready up</span></span><span class="what">Task picked, clone ready, one press to go.</span></div>
+      <div><span><span class="stage warmup">Warm-up</span></span><span class="what">A dry run: shows the task and branch you'd get, and spends no usage.</span></div>
+      <div><span><span class="stage ingame">In game</span></span><span class="what">Your Claude is working the task.</span></div>
+      <div><span><span class="stage victory">Victory</span></span><span class="what">Pull request open for the raid leader.</span></div>
+      <div><span><span class="stage dnf">DNF</span></span><span class="what">The run stopped, failed, changed nothing, or a squadmate grabbed the task first.</span></div>
+      <div><span><span class="stage dead">Dead</span></span><span class="what">You hit your Claude usage limit. The task goes back to the squad until you respawn.</span></div>
+    </div>
+  </div></section>
+
+  <section class="block"><div class="wrap">
+    <p class="label">What's in the box</p>
+    <h2>Everything is free and runs on GitHub.</h2>
+    <p class="sub">No server to run and no account to make. GitHub issues are the board, pull requests are the score, and this site is a set of static pages.</p>
+    <div class="cards">
+      <div class="panel card"><span class="stage ingame">Live</span><h3>Web lobby</h3><p>The whole squad's board in a browser: free tasks, who's in game and what's waiting for review.</p><a class="more" href="lobby/">Open the lobby →</a></div>
+      <div class="panel card"><span class="stage victory">Ranked</span><h3>Scoreboard</h3><p>Merged co-op pull requests are kills. See the MVP, accuracy and the kill feed for any public repo.</p><a class="more" href="scoreboard/">Open the scoreboard →</a></div>
+      <div class="panel card"><span class="stage">Mac</span><h3>Menu bar lobby</h3><p>A tiny always-on-top HUD with your stage and what Claude is doing, plus the full lobby in the menu bar.</p><a class="more" href="https://github.com/ItsLimitlezz/CO-OP-MODE/tree/main/app/CoopLobby">Mac app →</a></div>
+      <div class="panel card"><span class="stage">Windows · Linux</span><h3>Desktop lobby</h3><p>The same lobby for Windows and Linux. Pick a repo, pick a task, press Ready Up.</p><a class="more" href="https://github.com/ItsLimitlezz/CO-OP-MODE/tree/main/desktop">Desktop app →</a></div>
+      <div class="panel card"><span class="stage">Terminal</span><h3>ready-up.sh</h3><p>The engine under every app. Claims an issue, runs Claude Code and opens the pull request.</p><a class="more" href="https://github.com/ItsLimitlezz/CO-OP-MODE/blob/main/docs/READY_UP.md">Script docs →</a></div>
+      <div class="panel card"><span class="stage">README</span><h3>Top 10 card</h3><p>A leaderboard image for your README, redrawn by a GitHub Action every time a co-op PR merges.</p><a class="more" href="https://github.com/ItsLimitlezz/CO-OP-MODE/tree/main/leaderboard">Add the card →</a></div>
+    </div>
+  </div></section>
+
+  <section class="block" id="install"><div class="wrap">
+    <p class="label">Get in the game</p>
+    <h2>Set up in a few minutes.</h2>
+    <div class="need">
+      <div class="panel"><b>GitHub CLI, signed in</b>Access to the squad repo, then <code>gh auth login</code>.</div>
+      <div class="panel"><b>Claude Code, your own account</b><code>npm install -g @anthropic-ai/claude-code</code></div>
+      <div class="panel"><b>jq (optional)</b>Adds Claude's summary to each PR and powers the live activity line.</div>
+    </div>
+    <div class="panel tabs">
+      <input type="radio" name="os" id="t-mac" checked>
+      <input type="radio" name="os" id="t-win">
+      <input type="radio" name="os" id="t-term">
+      <div class="tabbar">
+        <label for="t-mac">Mac</label>
+        <label for="t-win">Windows · Linux</label>
+        <label for="t-term">Terminal only</label>
+      </div>
+      <div class="pane mac">
+        <div class="code"><button class="btn sm copy" type="button">Copy</button><pre>brew install gh jq
+git clone https://github.com/ItsLimitlezz/CO-OP-MODE.git
+open CO-OP-MODE/app/CoopLobby/Package.swift</pre></div>
+        <p>Xcode opens the app. Press Run and the lobby appears in your menu bar.</p>
+      </div>
+      <div class="pane win">
+        <div class="code"><button class="btn sm copy" type="button">Copy</button><pre>git clone https://github.com/ItsLimitlezz/CO-OP-MODE.git
+cd CO-OP-MODE/desktop
+npm install
+npm start</pre></div>
+        <p>On Windows, install <a href="https://git-scm.com/download/win">Git for Windows</a> too. Its Git Bash runs the script, and Claude Code needs it anyway.</p>
+      </div>
+      <div class="pane term">
+        <div class="code"><button class="btn sm copy" type="button">Copy</button><pre>git clone https://github.com/ItsLimitlezz/CO-OP-MODE.git
+cd your-squad-repo
+<span class="c"># warm-up: shows the task and branch you'd get, spends no usage</span>
+../CO-OP-MODE/scripts/ready-up.sh --dry-run
+<span class="c"># ready up</span>
+../CO-OP-MODE/scripts/ready-up.sh</pre></div>
+        <p>Settings and exit codes are in the <a href="https://github.com/ItsLimitlezz/CO-OP-MODE/blob/main/docs/READY_UP.md">script docs</a>.</p>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="block"><div class="wrap">
+    <p class="label">For the raid leader</p>
+    <h2>Run a clean match.</h2>
+    <div class="cards">
+      <div class="panel card"><h3>Write small issues</h3><p>One change each, with what "done" looks like. Add the <code>co-op</code> label and the task shows up in every lobby.</p></div>
+      <div class="panel card"><h3>Protect main</h3><p>Require your review on pull requests. Kills only count when you merge, so the board can't be faked.</p></div>
+      <div class="panel card"><h3>Set the test command</h3><p>Add <code>.co-op/config</code> with a line like <code>COOP_TEST_CMD=npm test</code> so every Claude checks its work first.</p></div>
+    </div>
+  </div></section>
+
+  <footer class="foot"><div class="wrap">
+    <span>Built by <a href="https://github.com/ItsLimitlezz">@ItsLimitlezz</a>. Bring your own Claude.</span>
+    <span><a href="lobby/">Lobby</a> · <a href="scoreboard/">Scoreboard</a> · <a href="https://github.com/ItsLimitlezz/CO-OP-MODE">GitHub</a></span>
+  </div></footer>
+  <script src="assets/copy.js"></script>
+</body>
+</html>

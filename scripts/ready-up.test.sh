@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# Tests for ready-up.sh. Run: bash scripts/ready-up.test.sh
+#
+# Nothing here touches GitHub or Claude. Each test gets a throwaway git clone with a local
+# "origin", and stand-in `gh` and `claude` commands that are first on PATH. The stand-in gh keeps
+# its state as JSON files and logs every call, so a test can check what the script asked for.
+# Needs git and jq.
+
+set -uo pipefail
+
+SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ready-up.sh"
+command -v jq >/dev/null 2>&1 || { echo "ready-up tests skipped: jq is not installed"; exit 0; }
+
+ROOT="$(mktemp -d)"
+trap 'rm -rf "$ROOT"' EXIT
+FAILS=0
+TEST=""
+
+# ---------- stand-in commands ----------
+mkdir -p "$ROOT/bin"
+cat > "$ROOT/bin/gh" <<'FAKE'
+#!/usr/bin/env bash
+# Stand-in gh. State lives in $COOP_FAKE: me, issue.json, comments.json, perms.json, calls.log.
+S="$COOP_FAKE"
+printf '%s\n' "$*" >> "$S/calls.log"
+filter=""; prev=""
+for a in "$@"; do [[ "$prev" == "--jq" ]] && filter="$a"; prev="$a"; done
+out() { if [[ -n "$filter" ]]; then jq -r "$filter"; else cat; fi; }
+
+case "$1 ${2:-}" in
+  "auth status") exit 0 ;;
+  "repo view")
+    printf '{"nameWithOwner":"o/r","defaultBranchRef":{"name":"main"}}' | out ;;
+  "api user") printf '{"login":"%s"}' "$(cat "$S/me")" | out ;;
+  "api -X")   # gh api -X DELETE repos/o/r/issues/comments/<id>
+    id="${4##*/}"
+    jq --argjson id "$id" 'map(select(.id != $id))' "$S/comments.json" > "$S/comments.tmp" && mv "$S/comments.tmp" "$S/comments.json" ;;
+  "api repos/o/r/issues/"*)   # the comments of an issue, one page
+    if [[ "$2" == *"page=1" ]]; then out < "$S/comments.json"; else printf '[]' | out; fi ;;
+  "api repos/o/r/collaborators/"*)   # .../collaborators/<login>/permission
+    login="${2#repos/o/r/collaborators/}"; login="${login%%/*}"
+    perm="$(jq -r --arg l "$login" '.[$l] // empty' "$S/perms.json")"
+    [[ -n "$perm" ]] || exit 1
+    printf '{"permission":"%s"}' "$perm" | out ;;
+  "issue view") out < "$S/issue.json" ;;
+  "issue list") jq '[.]' "$S/issue.json" | out ;;
+  "issue comment")   # posts a claim as "me" with the next free id
+    id="$(jq '([.[].id] | max // 100) + 1' "$S/comments.json")"
+    jq --argjson id "$id" --arg me "$(cat "$S/me")" --arg body "$5" \
+      '. + [{id: $id, body: $body, user: {login: $me}, author_association: "COLLABORATOR"}]' \
+      "$S/comments.json" > "$S/comments.tmp" && mv "$S/comments.tmp" "$S/comments.json"
+    echo "https://github.com/o/r/issues/$3#issuecomment-$id" ;;
+  "issue edit"|"label create"|"pr edit") exit 0 ;;
+  "pr create") echo "https://github.com/o/r/pull/99" ;;
+  *) echo "fake gh: unexpected call: $*" >&2; exit 1 ;;
+esac
+FAKE
+
+cat > "$ROOT/bin/claude" <<'FAKE'
+#!/usr/bin/env bash
+# Stand-in Claude Code: changes one file and prints a result line, or fails if told to.
+printf '%s\n' "$*" >> "$COOP_FAKE/claude-args.log"
+cat > /dev/null
+[[ "${FAKE_CLAUDE_FAIL:-0}" == "1" ]] && { echo '{"type":"result","is_error":true,"result":"boom"}'; exit 1; }
+echo "done by claude" > claude-was-here.txt
+echo '{"type":"result","is_error":false,"result":"Did the task.","num_turns":2,"total_cost_usd":0.01}'
+FAKE
+chmod +x "$ROOT/bin/gh" "$ROOT/bin/claude"
+
+# ---------- helpers ----------
+# setup NAME: a fresh clone in $CLONE, state in $COOP_FAKE. You are "amy", the issue is #7.
+setup() {
+  TEST="$1"
+  local dir="$ROOT/$RANDOM$RANDOM"
+  export COOP_FAKE="$dir/state"
+  CLONE="$dir/clone"
+  mkdir -p "$COOP_FAKE"
+  echo amy > "$COOP_FAKE/me"
+  echo '[]' > "$COOP_FAKE/comments.json"
+  echo '{}' > "$COOP_FAKE/perms.json"
+  : > "$COOP_FAKE/calls.log"
+  set_issue '[]' '[{"name":"co-op"}]'
+  git init -q --bare "$dir/origin.git"
+  git init -q "$CLONE"
+  (
+    cd "$CLONE" || exit 1
+    git config user.name Test; git config user.email test@example.com
+    git checkout -q -b main
+    echo hello > README.md; git add README.md; git commit -q -m first
+    git remote add origin "$dir/origin.git"; git push -q -u origin main
+  ) >/dev/null 2>&1
+}
+
+# set_issue ASSIGNEES_JSON LABELS_JSON: what `gh issue view` and `gh issue list` return for #7.
+set_issue() {
+  jq -n --argjson a "$1" --argjson l "$2" \
+    '{number: 7, title: "Add a thing", state: "OPEN", url: "https://github.com/o/r/issues/7", body: "Please add a thing.", assignees: $a, labels: $l}' \
+    > "$COOP_FAKE/issue.json"
+}
+
+# add_claim ID LOGIN [ASSOCIATION]: an existing claim comment on the issue.
+add_claim() {
+  jq --argjson id "$1" --arg login "$2" --arg assoc "${3:-COLLABORATOR}" \
+    '. + [{id: $id, body: "<!-- co-op-claim -->\n@\($login) readied up", user: {login: $login}, author_association: $assoc}]' \
+    "$COOP_FAKE/comments.json" > "$COOP_FAKE/comments.tmp" && mv "$COOP_FAKE/comments.tmp" "$COOP_FAKE/comments.json"
+}
+
+# run ARGS...: runs ready-up.sh in the clone. Sets $CODE and $OUT (stdout and stderr).
+run() {
+  OUT="$(cd "$CLONE" && PATH="$ROOT/bin:$PATH" HOME="$ROOT/home" COOP_CLAIM_WAIT=0 bash "$SCRIPT" "$@" 2>&1)"
+  CODE=$?
+}
+
+fail() { FAILS=$((FAILS + 1)); printf 'FAIL [%s] %s\n' "$TEST" "$*"; }
+expect_code() { [[ "$CODE" == "$1" ]] || fail "exit code $CODE, wanted $1. Output: $OUT"; }
+expect_out() { [[ "$OUT" == *"$1"* ]] || fail "output lacks: $1. Output: $OUT"; }
+called() { grep -qF -- "$1" "$COOP_FAKE/calls.log"; }
+expect_called() { called "$1" || fail "gh was not called with: $1"; }
+expect_not_called() { ! called "$1" || fail "gh was called with: $1"; }
+claim_ids() { jq -r '[.[].id] | join(",")' "$COOP_FAKE/comments.json"; }
+expect_claims() { [[ "$(claim_ids)" == "$1" ]] || fail "claim comments left: [$(claim_ids)], wanted [$1]"; }
+branch() { git -C "$CLONE" symbolic-ref --short HEAD; }
+expect_branch() { [[ "$(branch)" == "$1" ]] || fail "on branch $(branch), wanted $1"; }
+
+# ---------- the normal run ----------
+setup "happy path opens a PR"
+run --issue 7
+expect_code 0
+expect_out "https://github.com/o/r/pull/99"
+expect_called "issue edit 7 --repo o/r --add-assignee @me --add-label co-op:in-progress"
+expect_called "pr create"
+expect_claims ""            # the claim comment is removed once the PR is open
+expect_branch main
+
+setup "dry run claims nothing"
+run --issue 7 --dry-run
+expect_code 0
+expect_not_called "issue comment"
+expect_not_called "issue edit"
+
+setup "an older claim by a squadmate wins the race"
+add_claim 50 bob
+run --issue 7
+expect_code 6
+expect_claims "50"
+expect_not_called "--remove-label"
+expect_branch main
+
+# ---------- --release ----------
+setup "release removes your own claim, the label and the assignment"
+add_claim 50 amy
+set_issue '[{"login":"amy"}]' '[{"name":"co-op"},{"name":"co-op:in-progress"}]'
+run --release 7
+expect_code 0
+expect_claims ""
+expect_called "issue edit 7 --repo o/r --remove-label co-op:in-progress --remove-assignee @me"
+
+setup "release throws away the killed run's branch"
+add_claim 50 amy
+(cd "$CLONE" && git checkout -q -b co-op/7-add-a-thing-amy && echo half > half-done.txt && echo changed >> README.md)
+run --release 7
+expect_code 0
+expect_branch main
+[[ ! -e "$CLONE/half-done.txt" ]] || fail "half-done.txt is still there"
+[[ -z "$(git -C "$CLONE" status --porcelain)" ]] || fail "the clone is still dirty"
+git -C "$CLONE" show-ref --verify --quiet refs/heads/co-op/7-add-a-thing-amy && fail "the co-op branch still exists"
+
+# ---------- only squad members' claims count ----------
+setup "an outsider's older claim is ignored"
+add_claim 50 mallory NONE
+run --issue 7
+expect_code 0
+expect_out "Ignoring a claim by @mallory"
+expect_called "api repos/o/r/collaborators/mallory/permission"
+expect_called "pr create"
+
+setup "an outsider with read access is ignored too"
+add_claim 50 mallory CONTRIBUTOR
+echo '{"mallory":"read"}' > "$COOP_FAKE/perms.json"
+run --issue 7
+expect_code 0
+expect_out "they can't push to o/r"
+
+setup "a private organisation member with write access still wins"
+add_claim 50 bob CONTRIBUTOR
+echo '{"bob":"write"}' > "$COOP_FAKE/perms.json"
+run --issue 7
+expect_code 6
+expect_claims "50"
+
+setup "an older claim of your own from another clone wins"
+add_claim 50 amy NONE
+run --issue 7
+expect_code 6
+expect_out "Another ready-up of yours already claimed #7"
+expect_not_called "collaborators/amy"
+
+setup "release drops the label when only an outsider's claim is left"
+add_claim 50 mallory NONE
+add_claim 51 amy
+run --release 7
+expect_code 0
+expect_claims "50"
+expect_called "issue edit 7 --repo o/r --remove-label co-op:in-progress --remove-assignee @me"
+
+# ---------- result ----------
+if [[ $FAILS -gt 0 ]]; then
+  echo "ready-up tests: $FAILS failed"
+  exit 1
+fi
+echo "ready-up tests passed"

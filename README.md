@@ -24,11 +24,38 @@ leader reviews and merges the pull requests.
 
 ---
 
-## Why
+## What it is
 
-Everyone has their own Claude plan, and most of it sits idle. Co-op Mode pools the squad's power on
-one project **without sharing anyone's account**. Each person runs work on their own machine, with
-their own Claude login, by choice. Nobody borrows a plan, a token or a password.
+Co-op Mode turns a coding project into a squad match. Your friends each bring their own AI coding
+plan, grab a task from the board, and work it on their own machine. The raid leader reviews and
+merges the pull requests.
+
+Everyone has their own AI plan, and most of it sits idle. Co-op Mode pools the squad on one project
+without sharing anyone's account. Each person runs the work on their own machine with their own
+login. Nobody borrows a plan, a token or a password.
+
+Want to see it first? Open the [demo squad](https://itslimitlezz.github.io/CO-OP-MODE/lobby/?repo=demo).
+
+## Quick start
+
+### Join a squad
+
+1. Install the [GitHub CLI](https://cli.github.com) and sign in with `gh auth login`.
+2. Install Claude Code with `npm install -g @anthropic-ai/claude-code` and sign in with your own account.
+3. Get the lobby app for your system. See [Get the lobby](#get-the-lobby) below.
+4. Pick the squad repo, pick a task, press **Ready Up**.
+
+`jq` is optional. It adds the AI's summary to each pull request and the live activity line.
+
+### Start a squad
+
+1. Break the project into small GitHub issues, one change each, saying what done looks like.
+2. Add the `co-op` label to each issue.
+3. Protect `main` so pull requests need your review.
+4. Share the lobby link `https://itslimitlezz.github.io/CO-OP-MODE/lobby/?repo=owner/name` with your squad.
+
+Add a `.co-op/config` file with a line like `COOP_TEST_CMD=npm test` so every squadmate's AI checks
+its work before opening a pull request.
 
 ## How a match works
 
@@ -42,7 +69,7 @@ their own Claude login, by choice. Nobody borrows a plan, a token or a password.
 5. **Victory.** Claude's work comes back as a pull request that closes the issue. The raid leader
    reviews and merges. That's a kill.
 
-### The rules
+### Stages
 
 | Stage | What it means |
 |---|---|
@@ -57,27 +84,9 @@ their own Claude login, by choice. Nobody borrows a plan, a token or a password.
 Two people can't take the same task: claims are settled by who posted first, and the slower run
 backs off on its own.
 
-## What's in the box
+## Get the lobby
 
-| | |
-|---|---|
-| [`scripts/ready-up.sh`](scripts/ready-up.sh) | The engine. Claims an issue, runs Claude Code, opens the PR. Works on its own in any terminal. |
-| [`app/CoopLobby`](app/CoopLobby) | **Mac app.** A tiny always-on-top HUD with your stage and what Claude is doing, and the full lobby in the menu bar. Swift and SwiftUI. |
-| [`desktop`](desktop) | **Windows and Linux app.** The same lobby built with Electron. Also runs on Mac. |
-| [`lobby`](lobby) | **Web lobby.** The squad's live board in a browser: free tasks, who's in game, what's in review. Static, no accounts. |
-| [`scoreboard`](scoreboard) | **Scoreboard page.** Paste any public repo and see its leaderboard. Static, no accounts. |
-| [`leaderboard`](leaderboard) | **Top 10 card** for your README, kept fresh by a GitHub Action. Works on private repos. |
-| [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) | Where this is going: the live squad lobby and more. |
-
-## Get in the game
-
-Everyone needs:
-
-- A GitHub account with access to the squad repo, and the [GitHub CLI](https://cli.github.com) signed in: `gh auth login`
-- Claude Code (`npm install -g @anthropic-ai/claude-code`), signed in with **your own** Claude account
-- `jq` (optional, it adds Claude's summary to each PR and powers the live activity line)
-
-Out of Claude usage? Set `COOP_ENGINE=codex` or `COOP_ENGINE=local-agent` to play with Codex or a local model instead. See [Choosing the engine](docs/READY_UP.md#choosing-the-engine).
+No install needed to watch: the [web lobby](https://itslimitlezz.github.io/CO-OP-MODE/lobby/) shows any public repo's board in a browser.
 
 **Mac**
 
@@ -109,6 +118,57 @@ cd your-squad-repo
 
 Full script docs, settings and exit codes are in [`docs/READY_UP.md`](docs/READY_UP.md).
 
+## What's in the box
+
+| | |
+|---|---|
+| [`scripts/ready-up.sh`](scripts/ready-up.sh) | The engine. Claims an issue, runs the AI, opens the pull request. Works on its own in any terminal. |
+| [`app/CoopLobby`](app/CoopLobby) | **Mac app.** A tiny always-on-top HUD with your stage and what Claude is doing, and the full lobby in the menu bar. Swift and SwiftUI. |
+| [`desktop`](desktop) | **Windows and Linux app.** The same lobby built with Electron. Also runs on Mac. |
+| [`lobby`](lobby) | **Web lobby.** The squad's live board in a browser: free tasks, who's in game, what's in review. Static, no accounts. |
+| [`scoreboard`](scoreboard) | **Scoreboard page.** Paste any public repo and see its leaderboard. Static, no accounts. |
+| [`leaderboard`](leaderboard) | **Top 10 card** for your README, kept fresh by a GitHub Action. Works on private repos. |
+| [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) | Where this is going: the live squad lobby and more. |
+
+## Bring your own AI
+
+Claude Code does the work by default. If you are out of Claude usage, set `COOP_ENGINE` in your own
+environment.
+
+| `COOP_ENGINE` | What runs |
+|---|---|
+| `claude` | Claude Code (the default) |
+| `codex` | Codex, in its `workspace-write` sandbox |
+| `local-agent` | A model on your own machine, which has no usage limit |
+
+```bash
+COOP_ENGINE=codex ready-up.sh
+```
+
+The setting is read from your environment only, so a repo can never choose what runs on your
+machine. A kill counts the same whichever engine got it. More in
+[Choosing the engine](docs/READY_UP.md#choosing-the-engine).
+
+## Fair play
+
+- Kills are merged co-op pull requests. A maintainer has to merge them, so nobody can fake their way up the board.
+- Claims are settled by who posted first, and only squad members' claims count. A stranger commenting on a public repo can't block a task.
+- Repo owners can disqualify a player by adding their GitHub login to `.co-op/banned`.
+- Token counts stay off the board until they can be verified.
+- No AI login, token or password ever leaves anyone's machine.
+
+## When a run goes wrong
+
+A failed or stopped run hands its task back to the squad by itself. If a run was killed outright
+(a crash, a power cut), the task can stay claimed. Give it back with:
+
+```bash
+ready-up.sh --release 12
+```
+
+The Windows and Linux app does this for you when you press Stop on Windows. Details are in
+[If a run was killed](docs/READY_UP.md#if-a-run-was-killed).
+
 ## Show off your squad
 
 Put a live top 10 on your repo's README. Add one workflow file and one image line, and a GitHub
@@ -118,21 +178,10 @@ Action redraws the card every time a co-op PR merges. Setup is in [`leaderboard/
 ![Co-op leaderboard](.co-op/leaderboard.svg)
 ```
 
-Kills are merged co-op PRs, so nobody can fake their way up the board. Owners can disqualify a
-player by adding their login to `.co-op/banned`. Token counts stay off the board until they can be
-verified.
-
-## For the raid leader
-
-- Write small, clear issues: one change each, with what "done" looks like.
-- Add the `co-op` label. The `co-op:in-progress` label is created for you on the first ready-up.
-- Protect `main` so co-op PRs need your review before they merge.
-- Add a `.co-op/config` with your test command (for example `COOP_TEST_CMD=swift test`) so every
-  squadmate's Claude checks its work before opening a PR.
-
 ## The website
 
-The whole site is static files in this repo, hosted free on GitHub Pages. There is no server and no database: GitHub is the database.
+The whole site is static files in this repo, hosted free on GitHub Pages. There is no server and no
+database: GitHub is the database.
 
 | Page | What it is |
 |---|---|
@@ -141,7 +190,23 @@ The whole site is static files in this repo, hosted free on GitHub Pages. There 
 | [`scoreboard/`](scoreboard) | Leaderboard and kill feed for any public repo |
 | [`assets/`](assets) | Shared styles and helpers |
 
-To run it on your own fork: **Settings → Pages → Deploy from a branch → main, / (root)**. To work on it locally, run `python3 -m http.server` in the repo root and open http://localhost:8000. Add `?repo=demo` to the lobby or scoreboard link to see sample data.
+To run it on your own fork: **Settings → Pages → Deploy from a branch → main, / (root)**. To work on
+it locally, run `python3 -m http.server` in the repo root and open http://localhost:8000. Add
+`?repo=demo` to the lobby or scoreboard link to see sample data.
+
+## Working on Co-op Mode
+
+Everything has tests that run without touching GitHub or any AI:
+
+```bash
+bash scripts/ready-up.test.sh
+node lobby/board.test.js
+node scoreboard/score.test.js
+node leaderboard/svg.test.js
+cd desktop && npm run check
+```
+
+The plan for what comes next is in [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md).
 
 ## Coming next
 
@@ -153,6 +218,6 @@ To run it on your own fork: **Settings → Pages → Deploy from a branch → ma
 
 <div align="center">
 
-Built by [@ItsLimitlezz](https://github.com/ItsLimitlezz). Bring your own Claude.
+Built by [@ItsLimitlezz](https://github.com/ItsLimitlezz). Bring your own AI.
 
 </div>

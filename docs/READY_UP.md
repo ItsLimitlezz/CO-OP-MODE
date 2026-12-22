@@ -46,6 +46,7 @@ ready-up.sh --dry-run      # which task would I get? changes nothing
 ready-up.sh                # go
 ready-up.sh --issue 12     # take a specific issue
 ready-up.sh --draft        # open the PR as a draft
+ready-up.sh --release 12   # give a task back after a run of yours was killed
 ready-up.sh --help
 ```
 
@@ -111,14 +112,26 @@ the scoreboard later: turns, estimated cost, success or failure.
 
 ## If a run was killed
 
-A normal failure or Ctrl-C cleans up after itself. If the script was killed outright, the issue can
-be left with your claim comment (it starts with a hidden `co-op-claim` marker), the
-`co-op:in-progress` label, and maybe a pushed branch. Delete those three by hand and the task is
-free again.
+A normal failure or Ctrl-C cleans up after itself. If the script was killed outright (a crash, a
+power cut, or Stop in the Windows app before it could clean up), the issue keeps your claim comment,
+the `co-op:in-progress` label and your assignment, and nobody can take it. Give it back with:
+
+```bash
+./ready-up.sh --release 12
+```
+
+That deletes your own claim comments on the issue and unassigns you. The label goes too, unless a
+squadmate still has a claim. If your clone is still on the killed run's `co-op/12-...` branch, the
+half-done work is thrown away and you're put back on the base branch. On any other branch no file is
+touched. The Windows and Linux app runs this for you when you press Stop on Windows.
+
+If the killed run had already pushed its branch, delete that branch on GitHub before retrying.
 
 ## Tested
 
-The happy path, dry run, usage-limit path, `--keep-branch`, dirty tree, branch collisions, a lost
-claim race, a failed PR creation and running without jq were run against a local git remote with stand-in `gh` and `claude` commands. It hasn't run
-against real GitHub and Claude Code yet, so the first real run is the real test.
-Written for macOS's bash 3.2 and Linux bash 5.
+`bash scripts/ready-up.test.sh` runs the script against a local git remote with stand-in `gh` and
+`claude` commands: the happy path, a dry run, a lost claim race and `--release`. It needs `jq`.
+Nothing in it touches GitHub or Claude.
+
+The usage-limit path, `--keep-branch`, a dirty tree, branch collisions, a failed PR creation and
+running without jq were checked by hand the same way. Written for macOS's bash 3.2 and Linux bash 5.

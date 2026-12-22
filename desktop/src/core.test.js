@@ -27,6 +27,11 @@ assert.strictEqual(core.runResult({ code: 6, issue: 3, output: '' }).kind, 'lost
 assert.strictEqual(core.runResult({ code: 5, issue: 3, output: '' }).kind, 'nothing');
 assert.strictEqual(core.runResult({ code: 1, issue: 3, output: 'a\nboom\n' }).text, 'boom');
 assert.strictEqual(core.runResult({ code: null, signal: 'SIGINT', issue: 3, output: '' }).kind, 'stopped');
+const winStop = core.runResult({ code: 1, stopped: true, issue: 3, output: 'a\nboom\n' });
+assert.deepStrictEqual([winStop.kind, winStop.text], ['stopped', 'Stopped. The task went back to the squad.']);
+const stuck = core.runResult({ code: 1, stopped: true, released: false, issue: 3, output: '' });
+assert.strictEqual(stuck.kind, 'stopped');
+assert.ok(stuck.text.includes('ready-up.sh --release 3'));
 assert.strictEqual(core.stripColors('\x1b[1;36m[co-op]\x1b[0m hi'), '[co-op] hi');
 assert.ok(core.findScript(null, require('path').join(__dirname, '..', '..', 'scripts')).endsWith('ready-up.sh'));
 

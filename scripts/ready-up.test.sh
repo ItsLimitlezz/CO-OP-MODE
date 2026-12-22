@@ -165,6 +165,40 @@ expect_branch main
 [[ -z "$(git -C "$CLONE" status --porcelain)" ]] || fail "the clone is still dirty"
 git -C "$CLONE" show-ref --verify --quiet refs/heads/co-op/7-add-a-thing-amy && fail "the co-op branch still exists"
 
+# ---------- more --release tests ----------
+setup "release keeps the label when a squadmate still has a claim"
+add_claim 50 bob
+add_claim 51 amy
+run --release 7
+expect_code 0
+expect_claims "50"
+expect_not_called "--remove-label"
+expect_called "issue edit 7 --repo o/r --remove-assignee @me"
+expect_out "A squadmate still has a claim"
+
+setup "release with nothing to release exits 0"
+run --release 7
+expect_code 0
+expect_out "You had no claim on #7"
+expect_not_called "--remove-assignee"
+expect_called "issue edit 7 --repo o/r --remove-label co-op:in-progress"
+
+setup "release leaves a dirty clone on another branch alone"
+add_claim 50 amy
+(cd "$CLONE" && git checkout -q -b my-own-work && echo mine > mine.txt && echo changed >> README.md)
+run --release 7
+expect_code 0
+expect_branch my-own-work
+expect_claims ""
+[[ -e "$CLONE/mine.txt" ]] || fail "mine.txt was deleted"
+grep -q changed "$CLONE/README.md" || fail "README.md was reset"
+
+setup "release rejects a bad issue number"
+run --release abc
+expect_code 1
+expect_out "--release must be an issue number"
+expect_not_called "issue edit"
+
 # ---------- only squad members' claims count ----------
 setup "an outsider's older claim is ignored"
 add_claim 50 mallory NONE

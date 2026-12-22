@@ -35,9 +35,13 @@ function findBash(env = process.env, platform = process.platform, exists = fs.ex
   return candidates.find((p) => exists(p)) || null;
 }
 
-/** Maps ready-up.sh's exit code (and output) to what the lobby shows. */
-function runResult({ code, signal, dryRun, output, issue }) {
-  if (signal) return { kind: 'stopped', text: 'Stopped. The task went back to the squad.' };
+/** Maps ready-up.sh's exit code (and output) to what the lobby shows. stopped: the user pressed Stop; released: false if giving the task back failed. */
+function runResult({ code, signal, dryRun, output, issue, stopped, released }) {
+  // On Windows a stopped run is killed outright and reports exit code 1 with no signal, so the app says so itself.
+  if (stopped && released === false) {
+    return { kind: 'stopped', text: 'Stopped, but #' + issue + ' is still claimed. Run: ready-up.sh --release ' + issue };
+  }
+  if (signal || (stopped && code !== 0)) return { kind: 'stopped', text: 'Stopped. The task went back to the squad.' };
   switch (code) {
     case 0: {
       if (dryRun) return { kind: 'dryRun', text: `Dry run OK for #${issue}. Nothing was claimed or run.` };

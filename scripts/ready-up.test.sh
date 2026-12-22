@@ -199,6 +199,44 @@ expect_code 1
 expect_out "--release must be an issue number"
 expect_not_called "issue edit"
 
+# ---------- only squad members' claims count ----------
+setup "an outsider's older claim is ignored"
+add_claim 50 mallory NONE
+run --issue 7
+expect_code 0
+expect_out "Ignoring a claim by @mallory"
+expect_called "api repos/o/r/collaborators/mallory/permission"
+expect_called "pr create"
+
+setup "an outsider with read access is ignored too"
+add_claim 50 mallory CONTRIBUTOR
+echo '{"mallory":"read"}' > "$COOP_FAKE/perms.json"
+run --issue 7
+expect_code 0
+expect_out "they can't push to o/r"
+
+setup "a private organisation member with write access still wins"
+add_claim 50 bob CONTRIBUTOR
+echo '{"bob":"write"}' > "$COOP_FAKE/perms.json"
+run --issue 7
+expect_code 6
+expect_claims "50"
+
+setup "an older claim of your own from another clone wins"
+add_claim 50 amy NONE
+run --issue 7
+expect_code 6
+expect_out "Another ready-up of yours already claimed #7"
+expect_not_called "collaborators/amy"
+
+setup "release drops the label when only an outsider's claim is left"
+add_claim 50 mallory NONE
+add_claim 51 amy
+run --release 7
+expect_code 0
+expect_claims "50"
+expect_called "issue edit 7 --repo o/r --remove-label co-op:in-progress --remove-assignee @me"
+
 # ---------- result ----------
 if [[ $FAILS -gt 0 ]]; then
   echo "ready-up tests: $FAILS failed"

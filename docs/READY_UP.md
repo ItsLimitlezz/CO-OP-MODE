@@ -110,6 +110,13 @@ the scoreboard later: turns, estimated cost, success or failure.
 | 5 | Claude finished but changed no files |
 | 6 | A squadmate claimed the same issue a moment earlier |
 
+## Who can claim a task
+
+Claims are settled by comment order: everyone who readies up on an issue posts a hidden claim
+comment, and the oldest one wins. Only squad members' claims count. A claim counts when its author
+is the repo's owner, a member or a collaborator, or has write access to the repo. On a public repo a
+stranger can still post a claim comment, but the script ignores it and says so in the log.
+
 ## If a run was killed
 
 A normal failure or Ctrl-C cleans up after itself. If the script was killed outright (a crash, a
@@ -130,7 +137,7 @@ If the killed run had already pushed its branch, delete that branch on GitHub be
 ## Tested
 
 `bash scripts/ready-up.test.sh` runs the script against a local git remote with stand-in `gh` and
-`claude` commands: the happy path, a dry run, a lost claim race and `--release`. It needs `jq`.
+`claude` commands: the happy path, a dry run, a lost claim race, claims by outsiders and `--release`. It needs `jq`.
 Nothing in it touches GitHub or Claude.
 
 The usage-limit path, `--keep-branch`, a dirty tree, branch collisions, a failed PR creation and

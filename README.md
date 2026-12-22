@@ -12,6 +12,12 @@ leader reviews and merges the pull requests.
 
 <div align="center">
 
+**[Website](https://itslimitlezz.github.io/CO-OP-MODE/)** · **[Live lobby](https://itslimitlezz.github.io/CO-OP-MODE/lobby/)** · **[Scoreboard](https://itslimitlezz.github.io/CO-OP-MODE/scoreboard/)** · **[Demo squad](https://itslimitlezz.github.io/CO-OP-MODE/lobby/?repo=demo)**
+
+</div>
+
+<div align="center">
+
 ![Co-op leaderboard](.co-op/leaderboard.svg)
 
 </div>
@@ -58,6 +64,7 @@ backs off on its own.
 | [`scripts/ready-up.sh`](scripts/ready-up.sh) | The engine. Claims an issue, runs Claude Code, opens the PR. Works on its own in any terminal. |
 | [`app/CoopLobby`](app/CoopLobby) | **Mac app.** A tiny always-on-top HUD with your stage and what Claude is doing, and the full lobby in the menu bar. Swift and SwiftUI. |
 | [`desktop`](desktop) | **Windows and Linux app.** The same lobby built with Electron. Also runs on Mac. |
+| [`lobby`](lobby) | **Web lobby.** The squad's live board in a browser: free tasks, who's in game, what's in review. Static, no accounts. |
 | [`scoreboard`](scoreboard) | **Scoreboard page.** Paste any public repo and see its leaderboard. Static, no accounts. |
 | [`leaderboard`](leaderboard) | **Top 10 card** for your README, kept fresh by a GitHub Action. Works on private repos. |
 | [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) | Where this is going: the live squad lobby and more. |
@@ -121,9 +128,22 @@ verified.
 - Add a `.co-op/config` with your test command (for example `COOP_TEST_CMD=swift test`) so every
   squadmate's Claude checks its work before opening a PR.
 
+## The website
+
+The whole site is static files in this repo, hosted free on GitHub Pages. There is no server and no database: GitHub is the database.
+
+| Page | What it is |
+|---|---|
+| [`index.html`](index.html) | Home page with the pitch and install steps |
+| [`lobby/`](lobby) | Live board for any public repo. Add `?repo=owner/name` to the link |
+| [`scoreboard/`](scoreboard) | Leaderboard and kill feed for any public repo |
+| [`assets/`](assets) | Shared styles and helpers |
+
+To run it on your own fork: **Settings → Pages → Deploy from a branch → main, / (root)**. To work on it locally, run `python3 -m http.server` in the repo root and open http://localhost:8000. Add `?repo=demo` to the lobby or scoreboard link to see sample data.
+
 ## Coming next
 
-- **Live lobby:** see the whole squad's status in real time, with chat for the trash talk.
+- **Live chat and presence:** see who's online right now, with chat for the trash talk.
 - **Verified token stats:** tokens burned as bonus damage, once the numbers can be checked.
 - **Hosted squads:** free to self-host, with a hosted option for squads that don't want to run a server.
 

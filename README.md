@@ -77,6 +77,8 @@ Everyone needs:
 - Claude Code (`npm install -g @anthropic-ai/claude-code`), signed in with **your own** Claude account
 - `jq` (optional, it adds Claude's summary to each PR and powers the live activity line)
 
+Out of Claude usage? Set `COOP_ENGINE=codex` or `COOP_ENGINE=local-agent` to play with Codex or a local model instead. See [Choosing the engine](docs/READY_UP.md#choosing-the-engine).
+
 **Mac**
 
 ```bash

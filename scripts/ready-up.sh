@@ -6,6 +6,7 @@
 # and open a pull request for the raid leader to review.
 #
 # Needs: git, gh (signed in with `gh auth login`), claude (Claude Code, signed in).
+# COOP_ENGINE=codex or COOP_ENGINE=local-agent runs the task with that instead of Claude Code.
 # Optional: jq, for the run stats (cost, turns) that feed the scoreboard later.
 #
 # Run it from inside a clone of the squad's repo:
@@ -56,8 +57,11 @@ Settings (env var, or KEY=value lines in .co-op/config at the repo root):
   COOP_PERMISSION_MODE   Claude Code permission mode (default: $DEFAULT_PERMISSION_MODE)
   COOP_ALLOWED_TOOLS     Tools Claude may use without asking (default: read/edit + read-only git)
   COOP_TEST_CMD          Optional test command Claude may run, e.g. "swift test" or "npm test"
-  COOP_MODEL             Optional model for Claude Code, e.g. "opus"
+  COOP_MODEL             Optional model for Claude Code or Codex, e.g. "opus"
   COOP_EXTRA_PROMPT      Optional extra instructions added to every task prompt
+
+Environment only (a repo's .co-op/config can't choose what runs on your machine):
+  COOP_ENGINE            What does the work: claude (default), codex or local-agent
 USAGE
 }
 
@@ -87,7 +91,15 @@ if [[ -n "$RELEASE" && ! "$RELEASE" =~ ^[0-9]+$ ]]; then
 fi
 
 # ---------- preflight ----------
-for bin in git gh claude; do
+# The engine is what does the work. It comes from your environment only: see the config reader.
+ENGINE="${COOP_ENGINE:-claude}"
+case "$ENGINE" in
+  claude)      ENGINE_BIN="claude";      ENGINE_NAME="Claude Code" ;;
+  codex)       ENGINE_BIN="codex";       ENGINE_NAME="Codex" ;;
+  local-agent) ENGINE_BIN="local-agent"; ENGINE_NAME="a local model" ;;
+  *) die "COOP_ENGINE must be claude, codex or local-agent, got: $ENGINE" ;;
+esac
+for bin in git gh "$ENGINE_BIN"; do
   command -v "$bin" >/dev/null 2>&1 || die "Missing '$bin'. Install it first (see README)."
 done
 HAVE_JQ=0; command -v jq >/dev/null 2>&1 && HAVE_JQ=1
@@ -108,6 +120,8 @@ if [[ -f "$CONFIG_FILE" ]]; then
       COOP_LABEL|COOP_CLAIM_LABEL|COOP_ALLOW_UNASSIGNED|COOP_PERMISSION_MODE|COOP_ALLOWED_TOOLS|COOP_TEST_CMD|COOP_MODEL|COOP_EXTRA_PROMPT)
         # env vars already set by the user take priority
         if [[ -z "${!key:-}" ]]; then printf -v "$key" '%s' "$val"; fi ;;
+      COOP_ENGINE)
+        warn "Ignoring COOP_ENGINE in .co-op/config: a repo can't choose what runs on your machine. Set it in your environment." ;;
       *) warn "Ignoring unknown setting in .co-op/config: $key" ;;
     esac
   done < "$CONFIG_FILE"
@@ -225,7 +239,7 @@ if [[ -n "$RELEASE" ]]; then
 fi
 
 if [[ -n "$(git status --porcelain)" ]]; then
-  die "You have uncommitted changes. Commit or stash them first, so your work and Claude's don't mix."
+  die "You have uncommitted changes. Commit or stash them first, so your work and the task's don't mix."
 fi
 START_REF="$(git symbolic-ref --quiet --short HEAD || git rev-parse HEAD)"
 
@@ -334,11 +348,11 @@ cleanup_on_fail() {
     git push -q origin --delete "$BRANCH" >/dev/null 2>&1 || warn "Couldn't delete the pushed branch $BRANCH on GitHub. Delete it there before retrying."
   fi
   if [[ "$KEEP_BRANCH_ON_FAIL" == "1" && "${CREATED_BRANCH:-0}" == "1" ]]; then
-    warn "Left you on $BRANCH with Claude's changes so you can look. Run log: ${RUN_LOG:-none}"
+    warn "Left you on $BRANCH with the run's changes so you can look. Run log: ${RUN_LOG:-none}"
     return 0
   fi
   if [[ "${CREATED_BRANCH:-0}" == "1" ]]; then
-    # The tree was clean before the run, so anything changed or new is Claude's.
+    # The tree was clean before the run, so anything changed or new is the run's.
     git reset --hard -q >/dev/null 2>&1 || true
     git clean -fdq >/dev/null 2>&1 || true
     git checkout -q "$START_REF" >/dev/null 2>&1 || true
@@ -377,7 +391,7 @@ git fetch -q origin "$BASE"
 git checkout -q -b "$BRANCH" "origin/$BASE"
 CREATED_BRANCH=1
 
-# ---------- run Claude Code headless on YOUR account ----------
+# ---------- run the engine headless on YOUR account ----------
 PROMPT_FILE="$(mktemp)"
 {
   cat <<P
@@ -408,80 +422,135 @@ P
 P
 } > "$PROMPT_FILE"
 
-# stream-json lets us show what Claude is doing while it works. The full stream goes to
-# STREAM_LOG and the final result line to RUN_LOG.
-CLAUDE_ARGS=(-p --output-format stream-json --verbose --permission-mode "$PERMISSION_MODE" --allowedTools "$ALLOWED_TOOLS")
-[[ -n "$MODEL" ]] && CLAUDE_ARGS+=(--model "$MODEL")
 STREAM_LOG="${RUN_LOG%.json}-stream.jsonl"
 : > "$STREAM_LOG"
+SUMMARY=""; COST=""; TURNS=""; TOKENS=""
+ENGINE_EXIT=0      # the engine's exit code, or 1 if it reported an error
+LIMIT_PATTERN=""   # text in the log that means "out of usage". Empty: this engine has no limit.
 
-# One short line per tool Claude uses, e.g. "Editing Lobby.swift". Apps show the newest one.
-ACTIVITY_FILTER='select(.type == "assistant") | .message.content[]? | select(.type == "tool_use")
-  | (.input // {}) as $i
-  | (($i.file_path // $i.path // "") | tostring | split("/") | last) as $f
-  | if .name == "Read" then "Reading \($f)"
-    elif .name == "Edit" or .name == "MultiEdit" then "Editing \($f)"
-    elif .name == "Write" then "Writing \($f)"
-    elif .name == "Grep" then "Searching for \(($i.pattern // "") | tostring | .[0:40])"
-    elif .name == "Glob" then "Looking for \(($i.pattern // "") | tostring | .[0:40])"
-    elif .name == "Bash" then "Running \(($i.command // "") | tostring | .[0:60])"
-    elif .name == "TodoWrite" then "Planning the work"
-    else "Using \(.name)" end'
+# Each run_* function works the task in $PROMPT_FILE, writes its output to $STREAM_LOG and the
+# run's result to $RUN_LOG, and sets ENGINE_EXIT, SUMMARY and LIMIT_PATTERN.
 
-log "Claude Code is working on #$ISSUE (this can take a while)..."
-printf '[co-op] activity: Starting Claude Code\n' >&2
-set +e
-claude "${CLAUDE_ARGS[@]}" < "$PROMPT_FILE" | while IFS= read -r line || [[ -n "$line" ]]; do
-  printf '%s\n' "$line" >> "$STREAM_LOG"
-  if [[ "$HAVE_JQ" == "1" ]]; then
-    printf '%s' "$line" | jq -r "$ACTIVITY_FILTER" 2>/dev/null | while IFS= read -r act; do
-      [[ -n "$act" ]] && printf '[co-op] activity: %s\n' "$act" >&2
-    done
+run_claude() {
+  # stream-json lets us show what Claude is doing while it works. The full stream goes to
+  # STREAM_LOG and the final result line to RUN_LOG.
+  local args=(-p --output-format stream-json --verbose --permission-mode "$PERMISSION_MODE" --allowedTools "$ALLOWED_TOOLS")
+  [[ -n "$MODEL" ]] && args+=(--model "$MODEL")
+  LIMIT_PATTERN='usage limit|limit reached|hit your limit|resets? (at|in)'
+
+  # One short line per tool Claude uses, e.g. "Editing Lobby.swift". Apps show the newest one.
+  local activity_filter='select(.type == "assistant") | .message.content[]? | select(.type == "tool_use")
+    | (.input // {}) as $i
+    | (($i.file_path // $i.path // "") | tostring | split("/") | last) as $f
+    | if .name == "Read" then "Reading \($f)"
+      elif .name == "Edit" or .name == "MultiEdit" then "Editing \($f)"
+      elif .name == "Write" then "Writing \($f)"
+      elif .name == "Grep" then "Searching for \(($i.pattern // "") | tostring | .[0:40])"
+      elif .name == "Glob" then "Looking for \(($i.pattern // "") | tostring | .[0:40])"
+      elif .name == "Bash" then "Running \(($i.command // "") | tostring | .[0:60])"
+      elif .name == "TodoWrite" then "Planning the work"
+      else "Using \(.name)" end'
+
+  local line act
+  set +e
+  claude "${args[@]}" < "$PROMPT_FILE" | while IFS= read -r line || [[ -n "$line" ]]; do
+    printf '%s\n' "$line" >> "$STREAM_LOG"
+    if [[ "$HAVE_JQ" == "1" ]]; then
+      printf '%s' "$line" | jq -r "$activity_filter" 2>/dev/null | while IFS= read -r act; do
+        [[ -n "$act" ]] && printf '[co-op] activity: %s\n' "$act" >&2
+      done
+    fi
+  done
+  ENGINE_EXIT=${PIPESTATUS[0]}
+  set -e
+
+  # The result line is the run's summary. If there isn't one, keep the whole stream for the checks below.
+  if grep -q '"type":"result"' "$STREAM_LOG"; then
+    grep '"type":"result"' "$STREAM_LOG" | tail -1 > "$RUN_LOG"
+  else
+    cp "$STREAM_LOG" "$RUN_LOG"
   fi
-done
-CLAUDE_EXIT=${PIPESTATUS[0]}
-set -e
-printf '[co-op] activity: Claude Code finished\n' >&2
 
-# The result line is the run's summary. If there isn't one, keep the whole stream for the checks below.
-if grep -q '"type":"result"' "$STREAM_LOG"; then
-  grep '"type":"result"' "$STREAM_LOG" | tail -1 > "$RUN_LOG"
-else
+  if [[ "$HAVE_JQ" == "1" ]] && jq -e . "$RUN_LOG" >/dev/null 2>&1; then
+    SUMMARY="$(jq -r '.result // empty' "$RUN_LOG")"
+    COST="$(jq -r '.total_cost_usd // empty | if type == "number" then (. * 100 | round / 100) else . end' "$RUN_LOG")"
+    TURNS="$(jq -r '.num_turns // empty' "$RUN_LOG")"
+    TOKENS="$(jq -r '.usage | select(. != null)
+      | (.input_tokens // 0) + (.output_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)' "$RUN_LOG" | tail -1)"
+    [[ "$(jq -r '.is_error // false' "$RUN_LOG")" == "true" && $ENGINE_EXIT -eq 0 ]] && ENGINE_EXIT=1
+  else
+    SUMMARY="(Install jq to put Claude's summary here. The full run log is on the squad member's machine.)"
+  fi
+  return 0
+}
+
+run_codex() {
+  # workspace-write: Codex may edit this working tree and nothing outside it, with no network.
+  local last_message args
+  last_message="$(mktemp)"
+  args=(exec --sandbox workspace-write --color never --output-last-message "$last_message")
+  [[ -n "$MODEL" ]] && args+=(--model "$MODEL")
+  LIMIT_PATTERN='usage limit|rate limit reached|quota exceeded'
+  set +e
+  codex "${args[@]}" - < "$PROMPT_FILE" > "$STREAM_LOG" 2>&1
+  ENGINE_EXIT=$?
+  set -e
   cp "$STREAM_LOG" "$RUN_LOG"
-fi
+  SUMMARY="$(cat "$last_message" 2>/dev/null || true)"
+  rm -f "$last_message"
+  return 0
+}
+
+run_local_agent() {
+  # A model on your own machine: no account, so no usage limit to hit.
+  set +e
+  local-agent "$REPO_ROOT" "$(cat "$PROMPT_FILE")" > "$STREAM_LOG" 2>&1
+  ENGINE_EXIT=$?
+  set -e
+  cp "$STREAM_LOG" "$RUN_LOG"
+  SUMMARY="Done by a local model. It doesn't write a summary, so read the diff."
+  [[ $ENGINE_EXIT -eq 75 ]] && warn "local-agent is busy with other work. Try again when a slot is free."
+  return 0
+}
+
+log "$ENGINE_NAME is working on #$ISSUE (this can take a while)..."
+printf '[co-op] activity: Starting %s\n' "$ENGINE_NAME" >&2
+case "$ENGINE" in
+  claude)      run_claude ;;
+  codex)       run_codex ;;
+  local-agent) run_local_agent ;;
+esac
+printf '[co-op] activity: %s finished\n' "$ENGINE_NAME" >&2
 rm -f "$PROMPT_FILE"
 
-SUMMARY=""; COST=""; TURNS=""; TOKENS=""; IS_ERROR="false"
-if [[ "$HAVE_JQ" == "1" ]] && jq -e . "$RUN_LOG" >/dev/null 2>&1; then
-  SUMMARY="$(jq -r '.result // empty' "$RUN_LOG")"
-  COST="$(jq -r '.total_cost_usd // empty | if type == "number" then (. * 100 | round / 100) else . end' "$RUN_LOG")"
-  TURNS="$(jq -r '.num_turns // empty' "$RUN_LOG")"
-  IS_ERROR="$(jq -r '.is_error // false' "$RUN_LOG")"
-  TOKENS="$(jq -r '.usage | select(. != null)
-    | (.input_tokens // 0) + (.output_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)' "$RUN_LOG" | tail -1)"
-else
-  SUMMARY="(Install jq to put Claude's summary here. The full run log is on the squad member's machine.)"
-fi
-
-if [[ $CLAUDE_EXIT -ne 0 || "$IS_ERROR" == "true" ]]; then
+if [[ $ENGINE_EXIT -ne 0 ]]; then
   # Usage limit hit = you're "dead" until reset. Hand the task back so someone else can take it.
-  if grep -qiE 'usage limit|limit reached|hit your limit|resets? (at|in)' "$STREAM_LOG"; then
-    warn "You hit a Claude usage limit. You're dead until it resets."
+  if [[ -n "$LIMIT_PATTERN" ]] && grep -qiE "$LIMIT_PATTERN" "$STREAM_LOG"; then
+    warn "You hit a usage limit with $ENGINE_NAME. You're dead until it resets."
     warn "Releasing #$ISSUE so a squadmate can pick it up."
     exit 3
   fi
-  warn "Claude Code didn't finish cleanly. Log: $RUN_LOG"
+  warn "$ENGINE_NAME didn't finish cleanly. Log: $RUN_LOG"
   exit 4
 fi
 
 # ---------- commit, push, PR ----------
-if [[ -z "$(git status --porcelain)" ]]; then
-  warn "Claude finished but changed no files. Nothing to open a PR for. Log: $RUN_LOG"
+# Some engines commit their own work, so count commits on the branch as changes too.
+OWN_COMMITS="$(git rev-list --count "origin/$BASE..HEAD")"
+if [[ -z "$(git status --porcelain)" && "$OWN_COMMITS" == "0" ]]; then
+  warn "$ENGINE_NAME finished but changed no files. Nothing to open a PR for. Log: $RUN_LOG"
   exit 5
 fi
 
-git add -A
-git commit -q -m "co-op: #$ISSUE $TITLE" -m "Done by $ME's Claude Code via Co-op Mode ready-up." -m "Refs #$ISSUE"
+case "$ENGINE" in
+  claude) DONE_BY="$ME's Claude Code" ;;
+  codex)  DONE_BY="$ME's Codex" ;;
+  *)      DONE_BY="$ME's local model" ;;
+esac
+if [[ -n "$(git status --porcelain)" ]]; then
+  git add -A
+  git commit -q -m "co-op: #$ISSUE $TITLE" -m "Done by $DONE_BY via Co-op Mode ready-up." -m "Refs #$ISSUE"
+fi
 git push -q -u origin "$BRANCH"
 PUSHED=1
 
@@ -489,12 +558,13 @@ PR_BODY_FILE="$(mktemp)"
 {
   echo "Closes #$ISSUE"
   echo
-  echo "## What Claude did"
+  if [[ "$ENGINE" == "claude" ]]; then echo "## What Claude did"; else echo "## What $ENGINE_NAME did"; fi
   echo
   echo "${SUMMARY:-(no summary returned)}"
   echo
   echo "---"
   echo "Readied up by @$ME with Co-op Mode $VERSION."
+  if [[ "$ENGINE" != "claude" ]]; then echo "Engine: $ENGINE"; fi
   if [[ -n "$TURNS" ]]; then echo "Turns: $TURNS"; fi
   if [[ -n "$TOKENS" ]]; then echo "Tokens: $TOKENS"; fi
   if [[ -n "$COST" ]]; then echo "Usage (Claude Code's estimate, USD): $COST"; fi

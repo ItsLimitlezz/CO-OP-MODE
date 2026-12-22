@@ -65,7 +65,28 @@ cat > /dev/null
 echo "done by claude" > claude-was-here.txt
 echo '{"type":"result","is_error":false,"result":"Did the task.","num_turns":2,"total_cost_usd":0.01}'
 FAKE
-chmod +x "$ROOT/bin/gh" "$ROOT/bin/claude"
+cat > "$ROOT/bin/codex" <<'FAKE'
+#!/usr/bin/env bash
+# Stand-in Codex: changes one file and writes its last message to the --output-last-message file.
+printf '%s\n' "$*" >> "$COOP_FAKE/codex-args.log"
+cat > /dev/null
+[[ "${FAKE_CODEX_FAIL:-0}" == "1" ]] && { echo "ERROR: You've hit your usage limit."; exit 1; }
+prev=""
+for a in "$@"; do [[ "$prev" == "--output-last-message" ]] && echo "Codex did the task." > "$a"; prev="$a"; done
+echo "done by codex" > codex-was-here.txt
+FAKE
+
+cat > "$ROOT/bin/local-agent" <<'FAKE'
+#!/usr/bin/env bash
+# Stand-in local-agent <repo-dir> "<task>": changes one file in the repo, and commits it if told to.
+printf '%s\n' "$1" >> "$COOP_FAKE/local-agent-args.log"
+[[ "${FAKE_LOCAL_FAIL:-0}" == "1" ]] && { echo "the model limit reached its usage limit"; exit 2; }
+cd "$1" || exit 1
+echo "done by a local model" > local-was-here.txt
+if [[ "${FAKE_LOCAL_COMMITS:-0}" == "1" ]]; then git add -A && git commit -q -m "local model commit"; fi
+exit 0
+FAKE
+chmod +x "$ROOT/bin/gh" "$ROOT/bin/claude" "$ROOT/bin/codex" "$ROOT/bin/local-agent"
 
 # ---------- helpers ----------
 # setup NAME: a fresh clone in $CLONE, state in $COOP_FAKE. You are "amy", the issue is #7.
@@ -236,6 +257,76 @@ run --release 7
 expect_code 0
 expect_claims "50"
 expect_called "issue edit 7 --repo o/r --remove-label co-op:in-progress --remove-assignee @me"
+
+# ---------- engines ----------
+# pushed_files: the commit message and file list of the branch the script pushed.
+pushed_files() { git --git-dir="$(dirname "$CLONE")/origin.git" show --stat --format=%B "refs/heads/co-op/7-add-a-thing-amy"; }
+
+setup "codex engine opens a PR"
+COOP_ENGINE=codex run --issue 7
+expect_code 0
+expect_called "pr create"
+expect_out "Codex is working on #7"
+[[ "$(pushed_files)" == *"codex-was-here.txt"* ]] || fail "codex's file was not pushed"
+[[ "$(pushed_files)" == *"Done by amy's Codex"* ]] || fail "the commit message doesn't name Codex"
+grep -q -- "exec --sandbox workspace-write" "$COOP_FAKE/codex-args.log" || fail "codex was not run in the workspace-write sandbox"
+[[ ! -e "$COOP_FAKE/claude-args.log" ]] || fail "claude was run too"
+
+setup "local-agent engine opens a PR"
+COOP_ENGINE=local-agent run --issue 7
+expect_code 0
+expect_called "pr create"
+[[ "$(pushed_files)" == *"local-was-here.txt"* ]] || fail "the local model's file was not pushed"
+[[ "$(pushed_files)" == *"Done by amy's local model"* ]] || fail "the commit message doesn't name the local model"
+
+setup "an engine that commits its own work still gets a PR"
+COOP_ENGINE=local-agent FAKE_LOCAL_COMMITS=1 run --issue 7
+expect_code 0
+expect_called "pr create"
+[[ "$(pushed_files)" == *"local-was-here.txt"* ]] || fail "the local model's own commit was not pushed"
+
+setup "a failing codex hands the task back as dead"
+COOP_ENGINE=codex FAKE_CODEX_FAIL=1 run --issue 7
+expect_code 3
+expect_claims ""
+expect_called "--remove-label co-op:in-progress"
+expect_not_called "pr create"
+expect_branch main
+
+setup "a failing local model is never dead, just failed"
+COOP_ENGINE=local-agent FAKE_LOCAL_FAIL=1 run --issue 7
+expect_code 4
+expect_claims ""
+expect_not_called "pr create"
+expect_branch main
+
+setup "a failing claude hands the task back"
+FAKE_CLAUDE_FAIL=1 run --issue 7
+expect_code 4
+expect_claims ""
+expect_called "--remove-label co-op:in-progress"
+expect_branch main
+
+setup "COOP_ENGINE in .co-op/config is ignored"
+(cd "$CLONE" && mkdir -p .co-op && echo 'COOP_ENGINE=codex' > .co-op/config && git add .co-op && git commit -q -m config && git push -q origin main) >/dev/null 2>&1
+run --issue 7
+expect_code 0
+expect_out "Ignoring COOP_ENGINE in .co-op/config"
+[[ -e "$COOP_FAKE/claude-args.log" ]] || fail "claude was not run"
+[[ ! -e "$COOP_FAKE/codex-args.log" ]] || fail "codex was run although only the config asked for it"
+
+setup "an unknown engine is refused"
+COOP_ENGINE=gpt run --issue 7
+expect_code 1
+expect_out "COOP_ENGINE must be claude, codex or local-agent"
+expect_not_called "issue comment"
+
+setup "with no engine set, claude gets the same arguments as before"
+run --issue 7
+expect_code 0
+WANT="-p --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(ls:*)"
+[[ "$(cat "$COOP_FAKE/claude-args.log")" == "$WANT" ]] || fail "claude was run with: $(cat "$COOP_FAKE/claude-args.log")"
+[[ "$(pushed_files)" == *"Done by amy's Claude Code via Co-op Mode ready-up."* ]] || fail "the commit message changed"
 
 # ---------- result ----------
 if [[ $FAILS -gt 0 ]]; then

@@ -133,14 +133,42 @@ ME="$(gh api user --jq .login)" || die "Couldn't read your GitHub login."
 
 CLAIM_MARKER="<!-- co-op-claim -->"
 
-# Prints one "comment-id login" line for every claim comment on an issue.
+# A claim only counts if a squad member posted it. On a public repo anyone can comment, and
+# without this check a stranger's claim comment would make the whole squad back off a task.
+# GitHub's author_association settles most cases. For the rest (a private organisation member
+# shows up as CONTRIBUTOR) ask for the author's permission on the repo: write or better counts.
+CHECKED_AUTHORS=" "
+squad_claim() {
+  local id="$1" login="$2" assoc="$3" perm
+  [[ "$id" == "${CLAIM_COMMENT_ID:-}" || "$login" == "$ME" ]] && return 0
+  case "$assoc" in OWNER|MEMBER|COLLABORATOR) return 0 ;; esac
+  case "$CHECKED_AUTHORS" in
+    *" $login:yes "*) return 0 ;;
+    *" $login:no "*)  return 1 ;;
+  esac
+  if perm="$(gh api "repos/$REPO/collaborators/$login/permission" --jq .permission 2>/dev/null)"; then
+    case "$perm" in
+      admin|maintain|write) CHECKED_AUTHORS+="$login:yes "; return 0 ;;
+    esac
+    warn "Ignoring a claim by @$login: they can't push to $REPO, so they aren't in the squad."
+  else
+    warn "Ignoring a claim by @$login: couldn't check that they are in the squad."
+  fi
+  CHECKED_AUTHORS+="$login:no "
+  return 1
+}
+
+# Prints one "comment-id login" line for every claim comment on an issue that counts.
 list_claims() {
-  local issue="$1" page chunk count
+  local issue="$1" page chunk count id login assoc
   for page in 1 2 3 4 5 6 7 8 9 10; do
     chunk="$(gh api "repos/$REPO/issues/$issue/comments?per_page=100&page=$page" \
-      --jq '"COUNT \(length)", (.[] | select(.body | startswith("'"$CLAIM_MARKER"'")) | "\(.id) \(.user.login)")')" || return 1
+      --jq '"COUNT \(length)", (.[] | select(.body | startswith("'"$CLAIM_MARKER"'")) | "\(.id) \(.user.login) \(.author_association)")')" || return 1
     count="$(printf '%s\n' "$chunk" | sed -n 's/^COUNT //p')"
-    printf '%s\n' "$chunk" | grep -v '^COUNT ' || true
+    while read -r id login assoc; do
+      [[ -n "$id" && "$id" != "COUNT" ]] || continue
+      if squad_claim "$id" "$login" "$assoc"; then printf '%s %s\n' "$id" "$login"; fi
+    done <<< "$chunk"
     [[ "${count:-0}" -lt 100 ]] && break
   done
   return 0
@@ -324,6 +352,7 @@ gh label create "$CLAIM_LABEL" --repo "$REPO" --color FBCA04 \
 
 # GitHub has no "claim if free", so claims are settled by comment order: everyone who
 # readies up on this issue posts a claim comment, and the oldest one wins.
+# Only squad members' claims count (see squad_claim).
 CLAIMED=1
 CLAIM_URL="$(gh issue comment "$ISSUE" --repo "$REPO" --body "$CLAIM_MARKER
 @$ME readied up on this with Co-op Mode.")"

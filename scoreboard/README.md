@@ -18,10 +18,8 @@ come back once there's a way to verify them, like signed stamps or a small verif
 
 ## Open it
 
-- Locally: open `scoreboard/index.html` in a browser.
-- On GitHub Pages: in the repo's **Settings → Pages**, deploy from the `main` branch, `/ (root)`
-  folder. The page is then at `https://<owner>.github.io/<repo>/scoreboard/`. Add
-  `?repo=owner/name` to the link to open a specific repo.
+- Online: https://itslimitlezz.github.io/CO-OP-MODE/scoreboard/. Add `?repo=owner/name` to open a specific repo, or `?repo=demo` for sample data.
+- Locally: run `python3 -m http.server` in the repo root and open http://localhost:8000/scoreboard/. The page loads shared files from `../assets`, so open it through the server, not as a file.
 
 Signed-out visitors get 60 GitHub requests an hour, which covers a few loads. Private repos need
 the [leaderboard card](../leaderboard) instead, since that runs with the repo's own token.

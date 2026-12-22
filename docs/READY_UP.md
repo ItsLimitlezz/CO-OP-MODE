@@ -73,7 +73,7 @@ Set as environment variables, or as `KEY=value` lines in `.co-op/config` at the 
 | `COOP_PERMISSION_MODE` | `acceptEdits` | Claude Code permission mode |
 | `COOP_ALLOWED_TOOLS` | read, edit, read-only git | Tools Claude may use without asking |
 | `COOP_TEST_CMD` | none | A test command Claude may run, e.g. `swift test` |
-| `COOP_MODEL` | Claude Code default | Model to use, e.g. `opus` |
+| `COOP_MODEL` | the engine's default | Model for Claude Code or Codex, e.g. `opus` |
 | `COOP_EXTRA_PROMPT` | none | One line of extra instructions for every task |
 
 Example `.co-op/config` for a Swift package:
@@ -82,6 +82,26 @@ Example `.co-op/config` for a Swift package:
 COOP_TEST_CMD=swift test
 COOP_EXTRA_PROMPT=Use Swift concurrency, no new dependencies.
 ```
+
+### Choosing the engine
+
+Claude Code does the work by default. If you are out of Claude usage, or you have another plan or a free local model, set `COOP_ENGINE` in your own environment:
+
+| `COOP_ENGINE` | Runs | Notes |
+|---|---|---|
+| `claude` | Claude Code | The default. Shows live activity, turns and cost. |
+| `codex` | `codex exec` | Runs in Codex's `workspace-write` sandbox: it can edit the clone and nothing else. |
+| `local-agent` | `local-agent <repo> "<task>"` | A model on your own machine. It has no usage limit, so it can never be "dead". |
+
+```bash
+COOP_ENGINE=codex ready-up.sh
+```
+
+`COOP_ENGINE` is read from your environment only. A line for it in `.co-op/config` is ignored with a warning, because a repo must not choose what runs on your machine. The pull request says which engine did the work. A kill counts the same whichever engine got it.
+
+`COOP_PERMISSION_MODE` and `COOP_ALLOWED_TOOLS` only apply to Claude Code. Codex is held by its own
+sandbox, and `local-agent` runs with whatever your local setup allows, so only use it on repos
+whose issues you trust.
 
 ### About permissions
 
@@ -105,9 +125,9 @@ the scoreboard later: turns, estimated cost, success or failure.
 |---|---|
 | 0 | PR opened, or nothing to do |
 | 1 | Setup problem (missing tool, dirty tree, branch already exists) |
-| 3 | Usage limit hit, you're dead until it resets |
-| 4 | Claude Code errored |
-| 5 | Claude finished but changed no files |
+| 3 | Usage limit hit, you're dead until it resets (never for `COOP_ENGINE=local-agent`) |
+| 4 | The engine errored |
+| 5 | The engine finished but changed no files |
 | 6 | A squadmate claimed the same issue a moment earlier |
 
 ## Who can claim a task
@@ -136,8 +156,8 @@ If the killed run had already pushed its branch, delete that branch on GitHub be
 
 ## Tested
 
-`bash scripts/ready-up.test.sh` runs the script against a local git remote with stand-in `gh` and
-`claude` commands: the happy path, a dry run, a lost claim race, claims by outsiders and `--release`. It needs `jq`.
+`bash scripts/ready-up.test.sh` runs the script against a local git remote with stand-in `gh`,
+`claude`, `codex` and `local-agent` commands: the happy path, a dry run, a lost claim race, claims by outsiders, `--release` and every engine. It needs `jq`.
 Nothing in it touches GitHub or Claude.
 
 The usage-limit path, `--keep-branch`, a dirty tree, branch collisions, a failed PR creation and
